@@ -20,7 +20,7 @@ Vercel request metadata initially showed nested guest paths such as `/api/public
 
 ## Local regression
 
-- Backend: 116 passed, 3 skipped, 0 failed (119 tests). The first sandboxed run was interrupted because tests that bind localhost received `EPERM`; the successful run was authorized outside the restricted network sandbox.
+- Backend: 120 passed, 3 skipped, 0 failed (123 tests). The first sandboxed run was interrupted because tests that bind localhost received `EPERM`; the successful run was authorized outside the restricted network sandbox.
 - Client unit tests: 16 passed, 0 failed.
 - Focused public gateway tests: 4 passed, 0 failed.
 - Public guest Vite build: passed. Vercel production build: passed and packaged `api/public-guest` with the explicit rewrite.
@@ -30,9 +30,9 @@ Vercel request metadata initially showed nested guest paths such as `/api/public
 
 ## Not verified or blocked
 
-- Real Groq transcription, notes, flashcards, Gemini YouTube analysis, slide classification, and uploaded-job caption exports are not production-verified. The only real hosted upload failed at frame and transcription stages with 500.
+- Real Groq transcription, notes, flashcards, Gemini YouTube analysis, slide classification, and uploaded-job caption exports are not production-verified. The single real hosted upload against confirmed `d249d84` failed at frame and transcription stages with 500; no AI output was accepted.
 - No live PDF artifact was generated; the guest API does not implement slide PDFs.
-- Render request-level error logs are not available to the current CLI identity. No repeat AI upload was attempted after the single valid speech fixture failed.
+- Render request-level error logs are not available to the current CLI identity. No second AI upload was attempted after the valid speech fixture failed.
 - Cold-start timing and full media export on the hosted guest service were not measured.
 
 ## Mongoose guest pipeline fixes
