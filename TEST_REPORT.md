@@ -35,10 +35,12 @@ Vercel request metadata initially showed nested guest paths such as `/api/public
 - Render request-level error logs are not available to the current CLI identity. No repeat AI upload was attempted after the single valid speech fixture failed.
 - Cold-start timing and full media export on the hosted guest service were not measured.
 
-## Mongoose lease fix (production deployment pending)
+## Mongoose guest pipeline fixes
 
 - Reproduced the exception using Mongoose `9.13.6` and the real guest schema against an isolated temporary local Mongo database: passing an array update pipeline to `Model.updateOne()` without `{ updatePipeline: true }` throws `MongooseError: Cannot pass an array to query updates unless the updatePipeline option is set.`
 - Added the Mongoose option while retaining a single atomic conditional update for the AI concurrency slot. Added regression tests for explicit pipeline mode and a full-slot 429.
 - Re-ran the same lease, counter, schema, and index operations against the temporary database after the fix: lease persisted, concurrency cap held, quota counter incremented, and job schema create passed. The isolated database was dropped.
 - Focused guest tests: 19/19 passed. Full backend: 119 passed, 3 skipped, 0 failed. Client unit tests: 16/16 passed.
-- Render Production has not yet been verified with this fix; do not mark hosted AI processing working until one real upload returns and its outputs are inspected.
+- Owner confirmed `d249d84c7438104b89ab8c36e6f7080ce33889ee` is live on Render. One controlled anonymous 12.17-second H.264/AAC upload then created a job (201), but `/frames` and `/transcription/0` returned 500; the browser marked the job failed. No transcript, notes, flashcards, or Reels output was produced. The enriched frame-stage diagnostic is still required; do not retry Gemini until its exception is understood.
+- Code review found a second array update in the transcription lock using Mongoose 9 without `{ updatePipeline: true }`. The transcription route now calls a helper that supplies the option, with a focused regression test. This fix is locally verified but not yet deployed; it is not evidence that frame classification is fixed.
+- Focused pipeline tests: 3/3 passed. Backend suite: 120 passed, 3 skipped, 0 failed (123 total). Client unit tests: 16/16 passed. A preceding restricted-sandbox full-suite attempt hit `EPERM` on loopback tests and was interrupted; the successful backend run used the authorized loopback test command.

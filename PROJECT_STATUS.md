@@ -7,7 +7,7 @@ Updated: 2026-12-30
 - Public app: `https://studysnap-recruiter-demo.vercel.app/`
 - Protected owner app: `https://studysnap-ai-wheat.vercel.app/` (not changed; anonymous access still redirects to Vercel SSO).
 - Public source repository: `https://github.com/chetturukhaleel/studysnap-ai-portfolio`
-- Public source branch `main`: commit `35519f7` (full SHA in `git rev-parse HEAD`).
+- Public source branch `main`: commit `d249d84c7438104b89ab8c36e6f7080ce33889ee`.
 - Public Vercel deployment: `dpl_Ap1VsHzMCTvBLcqduQhzeMJ4sa7E`, Ready, Production alias assigned. This Vercel deployment is based on `0817fe7`; the later `35519f7` change is Render server logging, tests, and documentation.
 - Guest Render service health is HTTP 200 and Atlas connectivity works.
 
@@ -26,20 +26,21 @@ Updated: 2026-12-30
 
 A real anonymous browser-first upload created a job but returned HTTP 500 from frame classification and transcription. The Render log named `MongooseError` (no numeric code). Local reproduction against Mongoose 9.13.6 and the exact guest counter schema exposed the cause: `Cannot pass an array to query updates unless the updatePipeline option is set.` `acquireLease()` passed the Mongo aggregation pipeline without `{ updatePipeline: true }`, so both AI stages failed while acquiring a concurrency lease before provider inference.
 
-The fix adds the explicit Mongoose option and a regression test. An isolated temporary local Mongo database (dropped after the run) verified index creation, lease acquisition, persisted slot, concurrency cap, daily counter increment, and job schema create. Full local backend/client regressions pass. The production fix is not yet deployed; after Render synchronizes the next commit, run one anonymous controlled upload and inspect real outputs. No further AI request is needed until deployment is confirmed.
+The first fix adds the explicit Mongoose option to the AI lease and is confirmed live by the owner. The single hosted H.264/AAC upload against that revision created a guest job but still got HTTP 500 from frame classification and transcription; the browser then marked the job failed. No transcript, notes, flashcards, or Reels output was generated. Static inspection found a second Mongoose 9 pipeline update in the transcription lock that also lacked `{ updatePipeline: true }`. That fix and regression test are implemented and pass locally. It explains the transcription-stage exception but not the frame-stage HTTP 500; review the enriched Render log from this reproduction before another provider call.
 
 ## Worktree / files
 
 - Current project is the sanitized public candidate at `/private/tmp/studysnap-public-source-release`; original workspace/repositories remain untouched.
-- Latest release commit `35519f7cfc32f1a6b57d7381d917850c9feba227` was pushed to the public repo. Current documentation edits after that commit are uncommitted and should be committed after final QA response.
+- Diagnostic commit `35519f7cfc32f1a6b57d7381d917850c9feba227` was deployed to Render by the owner at 8:01 PM IST. The Mongoose lease fix and regression tests are pushed in `d249d84c7438104b89ab8c36e6f7080ce33889ee`. A single controlled hosted upload made after that push still returned 500 from frame and transcription stages, but the Render revision serving that request has not been confirmed; this does not yet establish whether the fix was live.
+- Current uncommitted changes are documentation reconciliation in `PROJECT_STATUS.md` and `TEST_REPORT.md`; no credentials or media are included.
 - Gateway fix moved `api/public/guest/[...path].mjs` to `api/public-guest.mjs`, updated `vercel.json`, and added rewrite/error regression tests.
 - No credentials, private media, or downloaded models were added. Controlled local upload fixture lives only under `/tmp`.
 
 ## Exact next actions
 
-1. Commit and push the Mongoose pipeline option, lease regression, and precise root-cause documentation to public `main`.
-2. Wait for the existing Render Blueprint service to deploy the pushed commit; verify health.
-3. Run one controlled anonymous H.264/AAC upload and inspect actual transcript, notes, flashcards, and any slide results. Stop on provider quota failure; never blind-retry.
+1. Review the enriched Render diagnostic line from the single reproduction and confirm the deployed Render revision.
+2. If it is still on `35519f7`, trigger/await the existing Blueprint sync for `d249d84`; if it is on `d249d84`, diagnose the sanitized message and stack before another provider call.
+3. After the revision/root cause is confirmed, run one controlled anonymous H.264/AAC upload and inspect actual transcript, notes, flashcards, and any slide results. Stop on provider quota failure; never blind-retry.
 4. Verify refresh persistence and, after a successful transcript, caption edit, SRT/VTT and captioned MP4 playback/audio.
 5. Run a sanitized-history/source/bundle secret scan and reconcile README, FEATURE_MATRIX, TEST_REPORT, and LEARNING_GUIDE with production evidence.
 

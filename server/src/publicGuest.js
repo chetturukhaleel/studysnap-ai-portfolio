@@ -231,6 +231,10 @@ export async function acquireLease(GuestCounter, id, limit, ownerHash, expiresAt
   return token;
 }
 
+export async function updateWithPipeline(Model, filter, pipeline) {
+  return Model.updateOne(filter, pipeline, { updatePipeline: true });
+}
+
 async function releaseLease(GuestCounter, id, token, expiresAt) {
   await GuestCounter.updateOne({ _id: id }, { $pull: { slots: { token } }, $set: { expiresAt } }).catch(() => {});
 }
@@ -607,7 +611,7 @@ export function createPublicGuestApp({ env = process.env, modelsProvider = getPu
     if (totalBytes > 48 * 1024 * 1024) throw httpError(413, "This guest job exceeded its compressed-audio processing budget.", "audio_budget");
     const lockUntil = new Date(now().getTime() + 180_000);
     const activeLock = { $filter: { input: { $ifNull: ["$transcriptionLocks", []] }, as: "lock", cond: { $and: [{ $ne: ["$$lock.index", index] }, { $gt: ["$$lock.lockUntil", now()] }] } } };
-    const lock = await GuestJob.updateOne({
+    const lock = await updateWithPipeline(GuestJob, {
       _id: job._id, ownerHash: req.guestOwnerHash, transcribedChunkIds: { $ne: index },
       transcriptionLocks: { $not: { $elemMatch: { index, lockUntil: { $gt: now() } } } },
     }, [{ $set: { transcriptionLocks: { $concatArrays: [activeLock, [{ index, lockUntil }]] } } }]);

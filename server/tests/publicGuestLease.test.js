@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { acquireLease } from "../src/publicGuest.js";
+import { acquireLease, updateWithPipeline } from "../src/publicGuest.js";
 
 test("AI lease uses an explicit Mongoose update pipeline while enforcing the active-slot bound", async () => {
   const calls = [];
@@ -33,4 +33,19 @@ test("AI lease returns the concurrency limit error when the atomic slot update d
     acquireLease(GuestCounter, "active-ai:global:groq", 2, "owner-hash", new Date(Date.now() + 60_000)),
     (error) => error.status === 429 && error.code === "concurrency_limit",
   );
+});
+
+test("transcription lock update explicitly enables Mongoose aggregation update pipelines", async () => {
+  const calls = [];
+  const Model = {
+    async updateOne(...args) {
+      calls.push(args);
+      return { modifiedCount: 1 };
+    },
+  };
+  const filter = { ownerHash: "owner" };
+  const pipeline = [{ $set: { transcriptionLocks: [] } }];
+  const result = await updateWithPipeline(Model, filter, pipeline);
+  assert.equal(result.modifiedCount, 1);
+  assert.deepEqual(calls, [[filter, pipeline, { updatePipeline: true }]]);
 });
