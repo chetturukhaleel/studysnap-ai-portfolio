@@ -34,3 +34,11 @@ Vercel request metadata initially showed nested guest paths such as `/api/public
 - No live PDF artifact was generated; the guest API does not implement slide PDFs.
 - Render request-level error logs are not available to the current CLI identity. No repeat AI upload was attempted after the single valid speech fixture failed.
 - Cold-start timing and full media export on the hosted guest service were not measured.
+
+## Mongoose lease fix (production deployment pending)
+
+- Reproduced the exception using Mongoose `9.13.6` and the real guest schema against an isolated temporary local Mongo database: passing an array update pipeline to `Model.updateOne()` without `{ updatePipeline: true }` throws `MongooseError: Cannot pass an array to query updates unless the updatePipeline option is set.`
+- Added the Mongoose option while retaining a single atomic conditional update for the AI concurrency slot. Added regression tests for explicit pipeline mode and a full-slot 429.
+- Re-ran the same lease, counter, schema, and index operations against the temporary database after the fix: lease persisted, concurrency cap held, quota counter incremented, and job schema create passed. The isolated database was dropped.
+- Focused guest tests: 19/19 passed. Full backend: 119 passed, 3 skipped, 0 failed. Client unit tests: 16/16 passed.
+- Render Production has not yet been verified with this fix; do not mark hosted AI processing working until one real upload returns and its outputs are inspected.

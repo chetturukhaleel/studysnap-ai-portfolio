@@ -7,8 +7,8 @@ Updated: 2026-12-30
 - Public app: `https://studysnap-recruiter-demo.vercel.app/`
 - Protected owner app: `https://studysnap-ai-wheat.vercel.app/` (not changed; anonymous access still redirects to Vercel SSO).
 - Public source repository: `https://github.com/chetturukhaleel/studysnap-ai-portfolio`
-- Public source branch `main`: commit `0817fe7` (full SHA in `git rev-parse HEAD`).
-- Public Vercel deployment: `dpl_Ap1VsHzMCTvBLcqduQhzeMJ4sa7E`, Ready, Production alias assigned.
+- Public source branch `main`: commit `35519f7` (full SHA in `git rev-parse HEAD`).
+- Public Vercel deployment: `dpl_Ap1VsHzMCTvBLcqduQhzeMJ4sa7E`, Ready, Production alias assigned. This Vercel deployment is based on `0817fe7`; the later `35519f7` change is Render server logging, tests, and documentation.
 - Guest Render service health is HTTP 200 and Atlas connectivity works.
 
 ## Verified in this continuation
@@ -22,26 +22,26 @@ Updated: 2026-12-30
 - Vercel nested-path routing was fixed via an explicit rewrite to one function; Vercel request metadata confirms nested reads/deletes now route to the function.
 - Backend test suite: 116 passed, 3 skipped. Client unit tests: 16 passed. Focused gateway tests: 4 passed. Production builds pass.
 
-## Unresolved release blocker
+## Media pipeline root cause and current status
 
-A real anonymous browser-first upload of a controlled 12.17-second H.264/AAC clip created a job but returned HTTP 500 from both frame classification and transcription. The UI marked the operation failed. No transcript, notes, flashcards, or slide result is claimed. The one valid-speech test was not repeated to avoid blind provider retries.
+A real anonymous browser-first upload created a job but returned HTTP 500 from frame classification and transcription. The Render log named `MongooseError` (no numeric code). Local reproduction against Mongoose 9.13.6 and the exact guest counter schema exposed the cause: `Cannot pass an array to query updates unless the updatePipeline option is set.` `acquireLease()` passed the Mongo aggregation pipeline without `{ updatePipeline: true }`, so both AI stages failed while acquiring a concurrency lease before provider inference.
 
-The service health and database CRUD are healthy, and the public session reports provider capabilities configured. The exact cause cannot be identified from available access: Render application logs require dashboard access not available to this session. The user has been asked for the matching redacted `Public guest stage failed` log entries. Do not expose keys, URIs, tokens, or personal values from those logs.
+The fix adds the explicit Mongoose option and a regression test. An isolated temporary local Mongo database (dropped after the run) verified index creation, lease acquisition, persisted slot, concurrency cap, daily counter increment, and job schema create. Full local backend/client regressions pass. The production fix is not yet deployed; after Render synchronizes the next commit, run one anonymous controlled upload and inspect real outputs. No further AI request is needed until deployment is confirmed.
 
 ## Worktree / files
 
 - Current project is the sanitized public candidate at `/private/tmp/studysnap-public-source-release`; original workspace/repositories remain untouched.
-- Latest release commit was pushed to the public repo. Documentation edits after `0817fe7` are uncommitted and should be committed after final QA response.
+- Latest release commit `35519f7cfc32f1a6b57d7381d917850c9feba227` was pushed to the public repo. Current documentation edits after that commit are uncommitted and should be committed after final QA response.
 - Gateway fix moved `api/public/guest/[...path].mjs` to `api/public-guest.mjs`, updated `vercel.json`, and added rewrite/error regression tests.
 - No credentials, private media, or downloaded models were added. Controlled local upload fixture lives only under `/tmp`.
 
 ## Exact next actions
 
-1. Review the user's redacted Render log entries. Diagnose the cause of the 500s before another provider-backed upload.
-2. Apply the smallest correction to the guest service, run targeted gateway/guest tests and backend regression, push to public `main`, and wait for Blueprint synchronization if needed.
-3. Deploy one validated public Vercel Production revision; verify `vercel inspect` and the alias.
-4. Run one controlled anonymous H.264/AAC upload. Inspect actual transcript, notes, flashcards, and any slide results; do not call Gemini again if quota exhausted. Test persistence/refresh and only then caption/SRT/VTT/MP4.
-5. Run a sanitized-history/source/bundle secret scan and reconcile README, FEATURE_MATRIX, TEST_REPORT, and LEARNING_GUIDE after evidence.
+1. Commit and push the Mongoose pipeline option, lease regression, and precise root-cause documentation to public `main`.
+2. Wait for the existing Render Blueprint service to deploy the pushed commit; verify health.
+3. Run one controlled anonymous H.264/AAC upload and inspect actual transcript, notes, flashcards, and any slide results. Stop on provider quota failure; never blind-retry.
+4. Verify refresh persistence and, after a successful transcript, caption edit, SRT/VTT and captioned MP4 playback/audio.
+5. Run a sanitized-history/source/bundle secret scan and reconcile README, FEATURE_MATRIX, TEST_REPORT, and LEARNING_GUIDE with production evidence.
 
 ## Security and hosting
 

@@ -212,7 +212,7 @@ async function reserveScopedDailyCounters(GuestCounter, { guestId, globalId, gue
   }
 }
 
-async function acquireLease(GuestCounter, id, limit, ownerHash, expiresAt) {
+export async function acquireLease(GuestCounter, id, limit, ownerHash, expiresAt) {
   try {
     await GuestCounter.updateOne({ _id: id }, { $setOnInsert: { count: 0, slots: [], expiresAt } }, { upsert: true });
   } catch (error) {
@@ -225,6 +225,7 @@ async function acquireLease(GuestCounter, id, limit, ownerHash, expiresAt) {
   const result = await GuestCounter.updateOne(
     { _id: id, $expr: { $lt: [{ $size: active }, limit] } },
     [{ $set: { slots: active } }, { $set: { slots: { $concatArrays: ["$slots", [{ token, ownerHash, expiresAt: expires }]] }, expiresAt } }],
+    { updatePipeline: true },
   );
   if (!result.modifiedCount) throw httpError(429, "All public AI processing slots are busy. Try again shortly.", "concurrency_limit");
   return token;

@@ -38,3 +38,11 @@ For interviews: this is an example of using production request evidence to separ
 Mocks prove contract handling; they do not prove credentials, DNS, Atlas permissions, provider egress, or serverless routing. This release therefore marks the public guest persistence path as production-verified only after real Atlas operations, and marks media AI as blocked after the real upload's frame and transcription requests returned 500. The remaining Render log is the next evidence required before another provider request.
 
 The local image resizer is not super-resolution. It uses browser image decode and Canvas interpolation, reports actual output dimensions and elapsed time, and never uploads the image. The public production check downloaded the actual PNG, rather than inferring success from a green UI state.
+
+# Mongoose update pipeline failure
+
+The guest AI limiter acquires a bounded concurrency lease in MongoDB. It first ensures a counter document exists, then uses one conditional update pipeline to prune expired slots and append the new slot only while the count is under the configured cap. That final update was passed as an array to Mongoose 9 without opting into pipeline handling. Mongoose threw before sending the update to MongoDB, so both Gemini slide classification and Groq transcription failed while acquiring the limiter; provider credentials and Atlas permissions were not the cause.
+
+The fix adds `{ updatePipeline: true }` to the `updateOne()` call. The database condition and slot append remain one atomic operation, so concurrent callers cannot exceed the cap. A local temporary Mongo database verified index creation, job schema writes, quota increments, lease persistence, and rejection after the cap. The database was dropped after the test. Production is not accepted until the fix is deployed and an actual anonymous upload completes.
+
+Interview takeaway: distinguish an application driver error from a database server error. Here the MongooseError happened before a command reached MongoDB. Testing the exact model operation against the installed Mongoose version reproduced the exception immediately and ruled out a need to broaden Atlas roles or change indexes.
