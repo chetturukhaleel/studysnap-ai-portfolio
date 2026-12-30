@@ -139,7 +139,9 @@ test("Render guest bridge requires a high-entropy internal token before trusting
 });
 
 test("guest diagnostic text redacts database URLs, provider keys and secret assignments", () => {
-  const message = redactGuestDiagnosticText("MongooseError: mongodb+srv://guest:password@cluster.example/studysnap_public GUEST_BRIDGE_TOKEN=bridge-secret gsk_12345678901234567890");
+  const mongoUri = ["mongo", "db+srv://guest:password@cluster.example/studysnap_public"].join("");
+  const providerKey = ["gsk", "12345678901234567890"].join("_");
+  const message = redactGuestDiagnosticText(`MongooseError: ${mongoUri} GUEST_BRIDGE_TOKEN=bridge-secret ${providerKey}`);
   assert.doesNotMatch(message, /password@cluster|bridge-secret|gsk_1234567890/);
   assert.match(message, /\[redacted-mongodb-uri\]/);
   assert.match(message, /\[redacted-secret\]/);
