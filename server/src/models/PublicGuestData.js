@@ -68,7 +68,7 @@ function createJobSchema() {
     notesMode: { type: String, enum: ["", "extractive", "verbatim_fallback", "gemini_youtube"], default: "" },
     flashcards: { type: [mongoose.Schema.Types.Mixed], default: [] },
     flashcardProvider: { type: String, enum: ["", "gemini", "groq", "sample"], default: "" },
-    captionDraft: { type: [mongoose.Schema.Types.Mixed], default: [] },
+    captionDraft: { type: mongoose.Schema.Types.Mixed, default: null },
     warnings: { type: [String], default: [] },
     stageMetrics: { type: [mongoose.Schema.Types.Mixed], default: [] },
     expiresAt: { type: Date, required: true },

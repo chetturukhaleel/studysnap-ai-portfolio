@@ -17,6 +17,7 @@ const DEFAULT_MAX_DURATION = 20 * 60;
 const DEFAULT_MAX_VIDEO_BYTES = 120 * 1024 * 1024;
 const GUEST_SESSION_MAX_AGE_SECONDS = 6 * 60 * 60;
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+const GUEST_CAPTION_STYLES = new Set(["hormozi", "devin", "beast", "neon", "glitch", "minimal", "gradient", "fire", "ice", "gold", "retro"]);
 
 function httpError(status, message, code) {
   return Object.assign(new Error(message), { status, code });
@@ -163,7 +164,9 @@ function safeJob(job) {
     notesMode: job.notesMode || "",
     flashcards: job.flashcards || [],
     flashcardProvider: job.flashcardProvider || "",
-    captionDraft: job.captionDraft || [],
+    captionDraft: (Array.isArray(job.captionDraft) && !job.captionDraft.length) || !job.captionDraft
+      ? null
+      : normalizeGuestCaptionDraft(job.captionDraft),
     warnings: job.warnings || [],
     stageMetrics: job.stageMetrics || [],
     createdAt: job.createdAt,
@@ -177,6 +180,23 @@ function validWordList(words, durationSeconds) {
   return words.every((word) => typeof word?.word === "string" && word.word.length <= 120 &&
     Number.isFinite(word.start) && Number.isFinite(word.end) && word.start >= 0 && word.end >= word.start &&
     word.end <= durationSeconds + 0.5);
+}
+
+function normalizeGuestCaptionDraft(value) {
+  const objectValue = value && typeof value === "object" && !Array.isArray(value) ? value : {};
+  const words = Array.isArray(value) ? value : Array.isArray(objectValue.words) ? objectValue.words : [];
+  const fontSize = Number(objectValue.fontSize);
+  const yPos = Number(objectValue.yPos);
+  const syncOffset = Number(objectValue.syncOffset);
+  const color = String(objectValue.textColor || "").toUpperCase();
+  return {
+    words,
+    style: GUEST_CAPTION_STYLES.has(objectValue.style) ? objectValue.style : "hormozi",
+    textColor: /^#[0-9A-F]{6}$/.test(color) ? color : "#FACC15",
+    fontSize: Number.isFinite(fontSize) && fontSize >= 20 && fontSize <= 72 ? fontSize : 40,
+    yPos: Number.isFinite(yPos) && yPos >= 15 && yPos <= 85 ? yPos : 68,
+    syncOffset: Number.isFinite(syncOffset) && syncOffset >= -1 && syncOffset <= 1 ? syncOffset : 0,
+  };
 }
 
 function validFrameBytes(buffer) {
@@ -805,8 +825,21 @@ export function createPublicGuestApp({ env = process.env, modelsProvider = getPu
     const job = await GuestJob.findOne({ jobId: req.params.jobId, ownerHash: req.guestOwnerHash, expiresAt: { $gt: now() } });
     if (!job) return res.status(404).json({ error: "Study job not found." });
     if (!validWordList(words, Number(job.sourceDurationSeconds || 1200))) throw httpError(400, "One or more caption timings are invalid.", "invalid_captions");
+    const style = req.body?.style === undefined ? "hormozi" : String(req.body.style);
+    const textColor = req.body?.textColor === undefined ? "#FACC15" : String(req.body.textColor).toUpperCase();
+    const fontSize = req.body?.fontSize === undefined ? 40 : Number(req.body.fontSize);
+    const yPos = req.body?.yPos === undefined ? 68 : Number(req.body.yPos);
+    const syncOffset = req.body?.syncOffset === undefined ? 0 : Number(req.body.syncOffset);
+    if (!GUEST_CAPTION_STYLES.has(style) || !/^#[0-9A-F]{6}$/.test(textColor) ||
+        !Number.isFinite(fontSize) || fontSize < 20 || fontSize > 72 ||
+        !Number.isFinite(yPos) || yPos < 15 || yPos > 85 ||
+        !Number.isFinite(syncOffset) || syncOffset < -1 || syncOffset > 1) {
+      throw httpError(400, "Caption style, color, size, position, or sync offset is invalid.", "invalid_caption_settings");
+    }
     const normalized = words.map((word) => ({ word: word.word.trim(), start: word.start, end: word.end }));
-    await GuestJob.updateOne({ _id: job._id, ownerHash: req.guestOwnerHash }, { $set: { captionDraft: normalized } });
+    await GuestJob.updateOne({ _id: job._id, ownerHash: req.guestOwnerHash }, {
+      $set: { captionDraft: { words: normalized, style, textColor, fontSize, yPos, syncOffset } },
+    });
     return res.json({ success: true, saved: true });
   }));
 

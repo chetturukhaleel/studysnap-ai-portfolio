@@ -254,6 +254,44 @@ test("idempotent failed/partial upload retries resume stored stages without anot
   });
 });
 
+test("guest caption edits persist style, color, size, position, sync offset, and legacy word arrays", async () => {
+  const models = createFakeModels();
+  const ownerHash = verifyGuestCookie(guestCookie(), SECRET);
+  const jobId = "123e4567-e89b-42d3-a456-426614174002";
+  const legacyJobId = "123e4567-e89b-42d3-a456-426614174003";
+  const expiresAt = new Date(Date.now() + 60_000);
+  models.jobs.push(
+    { _id: "caption-job", jobId, ownerHash, sourceDurationSeconds: 12, status: "partial", captionDraft: null, expiresAt },
+    { _id: "legacy-caption-job", jobId: legacyJobId, ownerHash, sourceDurationSeconds: 12, status: "partial", captionDraft: [{ word: "old", start: 0.1, end: 0.4 }], expiresAt },
+  );
+
+  await withServer((origin) => createPublicGuestApp({ env: testEnv(origin), modelsProvider: async () => models }), async (base, origin) => {
+    const headers = { ...sameOriginHeaders(origin, new URL(origin).host), cookie: guestCookie() };
+    const invalid = await fetch(`${base}/api/public/guest/jobs/${jobId}/captions`, {
+      method: "PUT", headers, body: JSON.stringify({ words: [{ word: "ok", start: 0.1, end: 0.4 }], textColor: "red" }),
+    });
+    assert.equal(invalid.status, 400);
+
+    const save = await fetch(`${base}/api/public/guest/jobs/${jobId}/captions`, {
+      method: "PUT", headers, body: JSON.stringify({
+        words: [{ word: "edited", start: 0.2, end: 0.6 }], style: "neon", textColor: "#12ab34", fontSize: 44, yPos: 71, syncOffset: 0.25,
+      }),
+    });
+    assert.equal(save.status, 200);
+    const read = await fetch(`${base}/api/public/guest/jobs/${jobId}`, { headers });
+    const job = (await read.json()).job;
+    assert.deepEqual(job.captionDraft, {
+      words: [{ word: "edited", start: 0.2, end: 0.6 }], style: "neon", textColor: "#12AB34", fontSize: 44, yPos: 71, syncOffset: 0.25,
+    });
+
+    const legacyRead = await fetch(`${base}/api/public/guest/jobs/${legacyJobId}`, { headers });
+    const legacy = (await legacyRead.json()).job.captionDraft;
+    assert.deepEqual(legacy.words, [{ word: "old", start: 0.1, end: 0.4 }]);
+    assert.equal(legacy.style, "hormozi");
+    assert.equal(legacy.textColor, "#FACC15");
+  });
+});
+
 test("concurrent YouTube retries share one guest job and never start duplicate Gemini work", async () => {
   const models = createFakeModels();
   let providerCalls = 0;
