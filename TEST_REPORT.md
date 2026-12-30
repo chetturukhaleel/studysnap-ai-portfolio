@@ -19,9 +19,16 @@ Against `https://studysnap-recruiter-demo.vercel.app/`, with no Vercel login:
 - Backend regression after adding the guest-only Render server and Vercel gateway: 114 passed, 3 skipped, 0 failed.
 - Guest Playwright E2E with controlled/mock API: Chromium 5/5 (14.1 s), WebKit 5/5 (11.9 s).
 - Local public sample Playwright: Chromium 3/3 (8.5 s), WebKit 3/3 (6.7 s), before the anonymous hosted run.
+- Vercel Production build of public GitHub `main` at `71e2d99`: passed with `vercel build --prod`; Vite completed in 2.43 s and the complete Vercel build reported success. This was build-only validation.
 - `npm audit --audit-level=low`: root, server, and client each reported 0 vulnerabilities.
-- Official Gitleaks 8.30.1: the sanitized initial snapshot, one-commit history, public guest build output, and selected screenshots reported no findings before the gateway/Render addition. The final forward commit must be rescanned before deployment. The repository uses a new one-commit history so previous author metadata and QA media are not carried forward.
+- Official Gitleaks 8.30.1: the sanitized source history, source tree, selected screenshots, Vercel build output, and generated assets reported no findings. The public repo uses a new short history so previous author metadata and QA media are not carried forward.
 - `git diff --check`: passed after removing two trailing blank lines.
+
+## Current hosted deployment
+
+- Vercel public Production remains the pre-existing sample deployment `dpl_GxrJbRsBvaoqG5dzVHhXQLRrC7uB`, Ready and created on 2026-12-30 at 13:04 IST. It is not the gateway commit; the project currently has no Production environment variables.
+- The anonymous owner URL still returned HTTP 302 to Vercel SSO. The private deployment was not changed.
+- The public Render guest service has not been created. No guest database credential, provider keys, egress allowlist, or bridge token were provisioned.
 
 ## Measured browser performance
 

@@ -94,8 +94,8 @@ For Vercel, configure the public project root at the repository root. `vercel.js
 
 | Area | Evidence / status |
 | --- | --- |
-| Guest API security | 12/12 focused tests passed locally with mocked storage/provider adapters. This is not proof of Atlas isolation in production. |
-| Backend regression | 112 passed, 3 skipped, 0 failed. |
+| Guest API/gateway security | 14/14 focused tests passed locally with mocked storage/provider adapters. This is not proof of Atlas isolation in production. |
+| Backend regression | 114 passed, 3 skipped, 0 failed. |
 | Client unit tests | 16/16 passed. |
 | Browser tests | Guest E2E: 5/5 Chromium and 5/5 WebKit; bundled sample: 3/3 in each engine. Browser tests used controlled local fixtures/mocked service responses. |
 | Production build | Public guest Vite build passed locally. |
