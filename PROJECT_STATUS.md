@@ -7,7 +7,7 @@ Updated: 2026-12-30
 - Public app: `https://studysnap-recruiter-demo.vercel.app/`
 - Protected owner app: `https://studysnap-ai-wheat.vercel.app/` (not changed; anonymous access still redirects to Vercel SSO).
 - Public source repository: `https://github.com/chetturukhaleel/studysnap-ai-portfolio`
-- Public source branch `main`: commit `47719c729e2cde2a12dbc18f9faf3aaec0b5e654` (push verified; Render deployment not yet confirmed).
+- Public source code fix `47719c729e2cde2a12dbc18f9faf3aaec0b5e654` is confirmed live on Render. Documentation checkpoint is now being reconciled on public `main`.
 - Public Vercel deployment: `dpl_Ap1VsHzMCTvBLcqduQhzeMJ4sa7E`, Ready, Production alias assigned. This Vercel deployment is based on `0817fe7`; the later `35519f7` change is Render server logging, tests, and documentation.
 - Guest Render service health is HTTP 200 and Atlas connectivity works.
 
@@ -24,17 +24,17 @@ Updated: 2026-12-30
 
 ## Media pipeline root cause and current status
 
-The owner confirmed Render was running `d249d84c7438104b89ab8c36e6f7080ce33889ee`, which fixes the first Mongoose 9 aggregation-pipeline option error in AI concurrency lease acquisition. One anonymous production upload of the controlled 12.17-second H.264/AAC speech-and-slide fixture created a job, but `/frames` and `/transcription/0` returned HTTP 500. The browser marked the job failed; no transcript, notes, flashcards, or Reels output was generated.
+The owner confirmed Render commit `d249d84` live, then later confirmed `47719c7` live at 8:24 PM IST. A controlled anonymous H.264/AAC speech-and-slide upload run after that confirmation created a job; frame classification still returned HTTP 500. The transcription lock fix worked: Groq returned a 208-character transcript with 37 word records, and the notes stage persisted 632 characters of extractive notes. The job was retrievable afterward (200). This single fixture confirms the narrow transcription/notes path, not general accuracy or human-lecture quality. No slide results, flashcards, PDF, or uploaded-job Reels output were inspected. Separately, the public bundled sample route downloaded valid SRT and VTT files (1,422 and 1,358 bytes) in mobile headless Chromium without provider requests. The full production run took about 29.9 seconds; the Groq transcription metric was 1,647 ms.
 
-Code inspection found a second Mongoose 9 pipeline update in the transcription lock. It also lacked `{ updatePipeline: true }`. The route now uses that explicit option; the focused regression and full local suites pass. This fix is pushed in `47719c729e2cde2a12dbc18f9faf3aaec0b5e654`; its Render deployment is not yet verified. It explains the transcription-path failure, but not the frame-stage 500. The enriched diagnostic from the one production reproduction is required before another provider call.
+The frame-stage failure remains a release blocker. The Vercel response only exposes a generic error; the credential-safe enriched Render message/stack from the run is required to identify its cause. Do not repeat Gemini/provider calls until that frame exception is reviewed.
 
 ## Worktree and next actions
 
 - Sanitized public candidate: `/private/tmp/studysnap-public-source-release`; original workspace and protected owner application remain untouched.
-- Public source `main` push is confirmed at `47719c729e2cde2a12dbc18f9faf3aaec0b5e654`; working tree was clean at that push. Render `/health` still returns 200, but that endpoint does not report a revision.
-- Review the enriched Render diagnostic for the frame-stage error, then confirm Render has deployed `47719c7`.
-- Fix the frame-stage root cause from its logged exception. Do not repeat the AI upload before that review.
-- After Render deploys the fix, perform a targeted hosted upload and inspect real transcript, notes, flashcards, persistence, Reels edits, subtitle files, and MP4 audio/video.
+- The transcription fix `47719c7` was confirmed live before this run; Render `/health` returns 200 but does not expose the revision. Public `main` currently has a documentation checkpoint after the code commit.
+- Review the enriched Render diagnostic for the frame-stage error from the post-8:24 PM IST upload (controlled job `53f6da4b-cf05-4c04-a50a-6171304c509d`).
+- Fix the frame-stage root cause from its logged exception; do not repeat Gemini calls before review.
+- Verify flashcards and Reels in the same guest session where possible, then run a targeted hosted retest after the frame fix and inspect outputs.
 - Keep AI workflows blocked in `FEATURE_MATRIX.md` until the hosted outputs are inspected; stop on quota errors.
 - Refresh the final QA/security evidence and reconcile docs after hosted acceptance.
 

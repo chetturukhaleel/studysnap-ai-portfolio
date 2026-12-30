@@ -9,9 +9,9 @@ Run date: 2026-12-30. This report separates live anonymous evidence from local t
 - Anonymous Vercel guest session: 200 and Secure/HttpOnly cookie; guest capabilities reported configured provider flags. No key values were requested or displayed.
 - Atlas isolation: two cookie jars. A created job and read it (201/200); B could not read it (404) and its list did not include A's job. A deleted it (200).
 - Per-guest rate limit: advertised limit 3; three metadata-only creates returned 201 and the fourth returned 429. All three temporary test jobs were deleted.
-- Anonymous browser-first upload: controlled 12.17-second H.264/AAC 640×360 video, generated locally using offline macOS speech and a slide image. The browser created a job; frame classification and Whisper transcription endpoints returned HTTP 500. The flow then marked the job failed. No AI result was accepted. Render service logs are required to identify the internal/provider cause.
+- Anonymous browser-first upload after the owner confirmed Render commit `47719c7` live: controlled 12.17-second H.264/AAC 640×360 fixture. Session 200; job create 201; `/frames` 500; `/transcription/0` 200; completion and job reads 200. Groq returned a 208-character transcript with 37 word records; extractive notes persisted (632 characters). Total browser workflow elapsed about 29.9 s in this single local headless Chromium run; the transcription stage metric was 1,647 ms. No flashcard request appeared before inspection; no cards, classified slides, PDF, or Reels export are claimed. The frame response was generic 500 and needs the enriched Render exception.
 - Anonymous image resizing: 640×360 PNG processed in 0.09 s (single browser run) to 2560×1440; downloaded output was 527,458 bytes and `sips` confirmed dimensions.
-- Anonymous Chromium sample check: homepage and guest limits loaded, sample flashcard was interactive, sample caption edit saved in browser storage, and 390×844 layout had no horizontal overflow.
+- Anonymous Chromium sample checks: sample flashcard flipped; sample caption edit saved in browser storage; at 390×844, the sample Reels route downloaded valid SRT (1,422 bytes) and VTT (1,358 bytes), with no horizontal overflow. The sample workflow made no Groq, Gemini, or Render requests.
 - Private owner URL remained protected; anonymous request returned HTTP 302 to Vercel SSO.
 
 ## Routing fix
@@ -30,17 +30,16 @@ Vercel request metadata initially showed nested guest paths such as `/api/public
 
 ## Not verified or blocked
 
-- Real Groq transcription, notes, flashcards, Gemini YouTube analysis, slide classification, and uploaded-job caption exports are not production-verified. The single real hosted upload against confirmed `d249d84` failed at frame and transcription stages with 500; no AI output was accepted.
+- Real Groq transcription and extractive notes were returned and persisted for one controlled fixture after `47719c7`; this is limited evidence, not a human-lecture quality or timing benchmark. Flashcards, Gemini YouTube analysis, slide classification, and uploaded-job caption exports remain unverified. The frame stage still returned 500.
 - No live PDF artifact was generated; the guest API does not implement slide PDFs.
-- Render request-level error logs are not available to the current CLI identity. No second AI upload was attempted after the valid speech fixture failed.
+- Render request-level error logs are not available to the current CLI identity. One post-`47719c7` run was completed; no further provider request is warranted until the frame-stage diagnostic is reviewed.
 - Cold-start timing and full media export on the hosted guest service were not measured.
 
-## Mongoose guest pipeline fixes
+## Mongoose guest pipeline fixes and post-fix run
 
-- Reproduced the exception using Mongoose `9.13.6` and the real guest schema against an isolated temporary local Mongo database: passing an array update pipeline to `Model.updateOne()` without `{ updatePipeline: true }` throws `MongooseError: Cannot pass an array to query updates unless the updatePipeline option is set.`
-- Added the Mongoose option while retaining a single atomic conditional update for the AI concurrency slot. Added regression tests for explicit pipeline mode and a full-slot 429.
-- Re-ran the same lease, counter, schema, and index operations against the temporary database after the fix: lease persisted, concurrency cap held, quota counter incremented, and job schema create passed. The isolated database was dropped.
-- Focused guest tests: 19/19 passed. Full backend: 119 passed, 3 skipped, 0 failed. Client unit tests: 16/16 passed.
-- Owner confirmed `d249d84c7438104b89ab8c36e6f7080ce33889ee` is live on Render. One controlled anonymous 12.17-second H.264/AAC upload then created a job (201), but `/frames` and `/transcription/0` returned 500; the browser marked the job failed. No transcript, notes, flashcards, or Reels output was produced. The enriched frame-stage diagnostic is still required; do not retry Gemini until its exception is understood.
-- Code review found a second array update in the transcription lock using Mongoose 9 without `{ updatePipeline: true }`. The transcription route now calls a helper that supplies the option, with a focused regression test. This fix is locally verified but not yet deployed; it is not evidence that frame classification is fixed.
-- Focused pipeline tests: 3/3 passed. Backend suite: 120 passed, 3 skipped, 0 failed (123 total). Client unit tests: 16/16 passed. A preceding restricted-sandbox full-suite attempt hit `EPERM` on loopback tests and was interrupted; the successful backend run used the authorized loopback test command.
+- Audited server update operations and all aggregation expressions. The two array update pipelines in guest processing are the AI lease pipeline and transcription lock pipeline; both now pass `{ updatePipeline: true }`. Other `updateOne`, `updateMany`, and `findOneAndUpdate` operations use ordinary update documents. No other aggregation update pipeline was found under `server/src`.
+- The first pipeline exception was reproduced with Mongoose `9.13.6` and the exact GuestCounter schema. Explicit pipeline mode fixed lease acquisition; an isolated temporary Mongo database verified indexes, lease persistence, daily counters, and the concurrency cap.
+- The transcription lock had the same missing Mongoose option. Commit `47719c7` fixed it. After the owner confirmed this commit live, one anonymous browser upload created a job (201), frame classification returned 500, Groq transcription returned 200, completion and job reads returned 200. Groq produced 37 word records and 208 transcript characters; the extractive notes stage persisted 632 characters. The controlled fixture transcript matched its spoken reference. This is narrow fixture evidence, not a human-lecture accuracy or timestamp benchmark.
+- One-run timing: 29.9 seconds end-to-end in headless Chromium, including browser media preparation; Groq transcription stage metric 1,647 ms. This is a single run, not a performance benchmark. No flashcard route appeared before inspection, and no flashcard, slide, PDF, uploaded-job Reels, or MP4 artifact is claimed from this run.
+- The remaining frame response is generic HTTP 500. The enriched Render error text was not present in the user's message or available to this CLI; inspect the diagnostic for controlled job `53f6da4b-cf05-4c04-a50a-6171304c509d` before another Gemini request.
+- Regression results: pipeline 3/3; backend 120 passed, 3 skipped, 0 failed; client 16/16. `git diff --check` passed. The restricted-sandbox backend attempt was interrupted after loopback `EPERM`; the successful full run used the authorized loopback test command.
