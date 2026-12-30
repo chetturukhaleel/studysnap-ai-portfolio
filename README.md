@@ -1,12 +1,12 @@
 # StudySnap
 
-> **V1 release status (2026-12-30):** Core anonymous study workflows (Groq transcription, extractive notes, Groq-fallback flashcards, guest isolation, quotas, and persistence) have production evidence. A final Reels acceptance found that caption word edits persist but style/color/layout/sync settings are still returned in the legacy shape by the currently deployed guest bridge. Source fix `75c2685de17b5dcffe123798a28abc73cd1a4d0a` is on public `main`, but has not yet been verified live. V1 closure is pending the Render guest service deploying this commit and one passing hosted caption-settings round trip. Slide classification and slide PDFs are explicitly deferred to V2.
+> **V1 complete (2026-12-30):** Anonymous production workflows have evidence for Groq transcription, extractive notes, Groq-fallback flashcards, guest isolation, quotas, persistence, caption settings, SRT/VTT, captioned MP4 audio, and image resizing. The final caption round trip persisted words plus style, color, size, position, and sync offset. Slide classification and slide PDFs are explicitly deferred to V2; Gemini YouTube is provider-dependent.
 
 StudySnap turns a lecture video into study notes and flashcards, and turns spoken audio into editable, synchronized social-video captions. It is a browser-first portfolio project: the source video stays on the visitor's device while the browser prepares bounded audio and frame requests.
 
 ## Try it
 
-- **Public recruiter app:** [studysnap-recruiter-demo.vercel.app](https://studysnap-recruiter-demo.vercel.app/) — anonymous guest sessions, isolated job persistence, the bundled Sample Lecture, and browser-local image resizing are live. Real anonymous upload testing persisted Groq transcription, extractive notes, and six Groq fallback flashcards. Reels generated SRT/VTT and an H.264/AAC MP4 with decoded audio. Caption words persist, but saved caption style/color/layout/sync settings remain a production blocker until Render runs `75c2685` and a hosted round trip passes.
+- **Public recruiter app:** [studysnap-recruiter-demo.vercel.app](https://studysnap-recruiter-demo.vercel.app/) — anonymous guest sessions, isolated job persistence, the bundled Sample Lecture, and browser-local image resizing are live. Real anonymous upload testing persisted Groq transcription, extractive notes, and six Groq fallback flashcards. Reels generated SRT/VTT and an H.264/AAC MP4 with decoded audio. A final production read confirmed that words, style, custom color, size, position, and sync offset persist.
 - **Owner application:** [studysnap-ai-wheat.vercel.app](https://studysnap-ai-wheat.vercel.app/) — private and protected by Vercel Authentication.
 
 The public guest API uses a separate Render service and Atlas database credential. A server-side gateway token is held in Vercel and Render only. The protected owner application remains a separate Vercel project.
@@ -14,9 +14,9 @@ The public guest API uses a separate Render service and Atlas database credentia
 ## Features
 
 - **Sample lecture:** bundled notes and flashcards; explore the study and caption interfaces without an account, API request, or provider quota. Sample data is clearly labeled and is not represented as generated output.
-- **Browser-first video study workflow:** native browser video decoding and Canvas frame sampling, with lazy FFmpeg.wasm audio compression. The browser submits bounded JPEG frames and compressed audio rather than the source video. A controlled anonymous run persisted 37 Groq word records, extractive notes, and six source-grounded Groq flashcards. Frame classification and slide PDFs are deferred to V2.
+- **Browser-first video study workflow:** native browser video decoding and Canvas frame sampling, with lazy FFmpeg.wasm audio compression. The browser submits bounded JPEG frames and compressed audio rather than the source video. A controlled anonymous run persisted 37 Groq word records, extractive notes, and six source-grounded Groq flashcards. Frame classification and slide PDFs are deferred to V2; the optional frame stage is not represented as successful.
 - **Transcription and study materials:** server-side Groq Whisper word timestamps, source-grounded notes, and validated flashcards with a Groq fallback. Direct Gemini YouTube analysis can produce notes when the provider's public URL input and quota are available; it does not provide the downloaded source, transcript, slides, or captions.
-- **Reels Caption Studio:** editable word timing, eleven caption presets, synchronization offset, real SRT/VTT downloads, and browser-side captioned MP4 export. Hosted export preserved audible audio (decoded RMS 0.164775 source vs 0.162777 output), used H.264/AAC at 640×360, and measured 12.167 s output duration. Guest caption settings currently need the Render service to deploy `75c2685` before persistence can be claimed.
+- **Reels Caption Studio:** editable word timing, eleven caption presets, synchronization offset, real SRT/VTT downloads, and browser-side captioned MP4 export. Hosted export preserved audible audio (decoded RMS 0.164775 source vs 0.162777 output), used H.264/AAC at 640×360, and measured 12.167 s output duration. Hosted persistence check retained `neon`, `#12AB34`, size 44, y-position 71, and +0.25s offset after reload.
 - **Image resizing:** local browser-side resampling and downloadable PNG output. This is conventional interpolation, not AI super-resolution.
 - **Guest privacy:** signed, HttpOnly, Secure, SameSite cookie; server-side owner checks; guest-only database namespace; data TTL; idempotent stages; per-guest and global daily limits; bounded provider concurrency; provider keys remain server-side.
 
@@ -55,11 +55,11 @@ The public deployment is a separate Vercel project and a dedicated Render Free g
 - The browser extracts frames and audio once, keeps source footage local, and sends bounded stages sequentially. Retries use idempotency keys and do not create a second job.
 - FFmpeg.wasm and route modules are lazy-loaded. The media WASM asset is about 34.7 MB uncompressed (about 12.2 MB gzip); it is fetched only when local audio or MP4 work needs it.
 - A real anonymous production check verified session creation, Atlas job create/read/delete, cross-guest list isolation, cross-guest detail returning 404, and a three-job guest limit returning 429 on the fourth create. The rate-limit test deleted all three temporary jobs.
-- A controlled 11.94-second audio fixture produced 37 Groq word records, 265 characters of extractive notes, and six Groq fallback flashcards. Reels persisted edited words and produced SRT (641 bytes), VTT (619 bytes), and a playable MP4 with H.264/AAC and audible decoded audio. Settings persistence is the sole outstanding V1 implementation gate; its source fix is pushed but not yet live.
-- Root cause found locally against the same Mongoose 9.13.6 dependency: the quota/concurrency lease sends an aggregation update pipeline without Mongoose's required `updatePipeline: true` option. The resulting `MongooseError` occurs before provider inference. The fix preserves the atomic slot-count condition and explicitly opts into pipeline handling; an isolated temporary MongoDB integration check passed after the change. The separate transcription-lock pipeline fix was confirmed live by Render and the hosted transcription/notes path then succeeded. Frame classification remains blocked by a separate 500 whose enriched Render exception is pending.
+- A controlled 11.94-second audio fixture produced 37 Groq word records, 265 characters of extractive notes, and six Groq fallback flashcards. Reels persisted edited words and produced SRT (641 bytes), VTT (619 bytes), and a playable MP4 with H.264/AAC and audible decoded audio. A final no-AI Atlas read-after-write confirmed all caption settings.
+- Root cause found locally against Mongoose 9.13.6: two quota/concurrency updates send aggregation pipelines and require `{ updatePipeline: true }`. Without that option, Mongoose throws before a command reaches MongoDB. The fixes preserve atomic slot-count conditions. An isolated temporary MongoDB integration check passed. Frame classification still has a hosted error, but frame classification and PDFs are deferred to V2, so this is not a V1 blocker.
 - A real anonymous image-resize workflow converted a 640×360 PNG to a downloadable 2560×1440 PNG in 0.09 seconds in the browser (single run, local machine). This is conventional Canvas interpolation, not AI super-resolution.
 - The public guest Vercel production deployment is `dpl_Ap1VsHzMCTvBLcqduQhzeMJ4sa7E`, deployed from public source commit `0817fe7`. A route-mapping defect was fixed after Vercel request logs showed nested job paths as `not_found`.
-- Local guest E2E suites previously passed with controlled fixtures and mocked service responses; they do not override the failed real hosted AI result.
+- Local guest E2E suites passed with controlled fixtures/mocks and are supplemented by real hosted upload, Atlas, provider, and artifact checks recorded in `TEST_REPORT.md`.
 
 ## Technology
 
@@ -100,18 +100,18 @@ For Vercel, configure the public project root at the repository root. `vercel.js
 
 | Area | Evidence / status |
 | --- | --- |
-| Guest API/gateway security | 14/14 focused tests passed locally with mocked storage/provider adapters. This is not proof of Atlas isolation in production. |
-| Backend regression | 114 passed, 3 skipped, 0 failed. |
+| Guest API/gateway security | Focused tests passed locally; hosted owner isolation, quotas, bridge rejection, and caption validation/read-after-write passed. |
+| Backend regression | 121 passed, 3 skipped, 0 failed (124 total). |
 | Client unit tests | 16/16 passed. |
 | Browser tests | Guest E2E: 5/5 Chromium and 5/5 WebKit; bundled sample: 3/3 in each engine. Browser tests used controlled local fixtures/mocked service responses. |
 | Production build | Public guest Vite build passed locally. |
-| Real anonymous hosted processing | **Partially verified.** Controlled upload persisted 37 Groq word records, extractive notes, and six Groq fallback cards. Full slide workflow is deferred to V2. Reels exported SRT/VTT and audio-preserving H.264/AAC MP4. Caption settings persistence awaits the Render deployment of `75c2685`. |
+| Real anonymous hosted processing | **Verified for V1 core.** Controlled upload persisted 37 Groq word records, extractive notes, and six Groq fallback cards. Slide workflow is deferred to V2. Reels exported SRT/VTT and audio-preserving H.264/AAC MP4. Caption settings persisted in a final Atlas-backed round trip. |
 | Guest Atlas isolation and quota | **Verified on production.** Two anonymous sessions were isolated; owner deletion succeeded; configured per-guest daily job limit was enforced. |
 | Sample SRT/VTT download | **Verified on production sample.** Headless Chromium downloaded valid 1,422-byte SRT and 1,358-byte VTT files; no provider request was made. |
 | Public image resizing and download | **Verified on production.** Actual 2560×1440 PNG downloaded from a 640×360 input. |
 | Private application | Existing deployment is protected and was not changed by this public-demo branch. |
 
-The guest backend deliberately reports partial completion when a real slide PDF is not generated. The bundled sample contains no slide PDF or source video. Do not claim a PDF, caption, transcript, or AI result exists unless that artifact was actually produced.
+The guest backend may report partial completion when the optional V2 slide stage cannot produce a real PDF. The bundled sample contains no slide PDF or source video. Do not claim a PDF, caption, transcript, or AI result exists unless that artifact was actually produced. Render Free cold-starts can delay the first API request; no keep-alive traffic is used.
 
 ## Security
 

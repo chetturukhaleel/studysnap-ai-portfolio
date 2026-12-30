@@ -2,7 +2,7 @@
 
 ## Caption settings persistence and release verification
 
-The guest Reels save route originally stored only the timed words, so style, custom color, size, vertical position, and sync offset disappeared after reload. The fix stores a bounded object in MongoDB and normalizes legacy word-array values on reads. The unit/integration regression passes, but hosted verification must confirm the Render process is actually running the commit: an HTTP 200 save is insufficient when a subsequent GET still returns only the old array shape. This is a useful deployment lesson: distinguish source correctness from deployed-revision correctness, and use a behavior that uniquely fingerprints the new implementation when the health endpoint has no revision field.
+The guest Reels save route originally stored only timed words. The fix stores a bounded object in MongoDB and normalizes legacy word-array records on reads. The local regression passed, then production verification confirmed that words, style, color, font size, position, and sync offset survive save/read. A deliberate invalid-style request returned HTTP 400. This shows why a successful write response is not enough: verify the persisted object from a fresh read.
 
 ## Browser-first media processing
 
@@ -24,11 +24,11 @@ Interview explanation: “A 200 response is not enough for generated content. I 
 
 ## Local exports
 
-The caption editor's browser code stores word timing and style edits locally for the sample. Subtitle exports are plain browser-generated SRT/VTT blobs. Burned-in MP4 export uses the user's reselected source, keeping source footage out of the API. Image resize similarly uses a browser canvas and is explicitly described as interpolation rather than super-resolution.
+The caption editor stores sample edits locally and guest-job edits through the owner-scoped API. Subtitle exports are browser-generated SRT/VTT blobs. Burned-in MP4 export uses the user's reselected source, keeping source footage out of the API. Image resize similarly uses a browser canvas and is explicitly described as interpolation rather than super-resolution.
 
 ## Current production trade-off
 
-Free Vercel Hobby functions have dynamic outbound IPs. MongoDB Atlas cannot target a fixed Vercel Hobby address range. The Vercel route therefore acts as a streaming gateway with a server-only token to a separate Render Free guest service. That Render service is the only database client, uses a least-privilege Atlas user for `studysnap_public`, and has no FFmpeg/media-worker capability. Atlas should allow only the service's regional Render egress ranges, never `0.0.0.0/0`. Public AI remains disabled until this configuration and real hosted acceptance are complete.
+Free Vercel Hobby functions have dynamic outbound IPs. MongoDB Atlas cannot target a fixed Vercel Hobby address range. The Vercel route therefore acts as a streaming gateway with a server-only token to a separate Render Free guest service. That Render service is the only database client, uses a least-privilege Atlas user for `studysnap_public`, and has no FFmpeg/media-worker capability. Atlas should allow only the service's regional Render egress ranges, never `0.0.0.0/0`. Public AI is server-side and bounded by guest/global quotas and provider availability.
 # Public deployment incident: nested Vercel API routes
 
 The anonymous Vercel session route worked, but job detail operations returned a platform 404 before reaching Express. Vercel request metadata identified those URLs as `pathType=not_found`; the failure was in edge routing, not MongoDB ownership logic.
@@ -39,7 +39,7 @@ For interviews: this is an example of using production request evidence to separ
 
 # Hosted verification versus local tests
 
-Mocks prove contract handling; they do not prove credentials, DNS, Atlas permissions, provider egress, or serverless routing. This release marks the public guest persistence path as verified after real Atlas operations. One post-fix browser upload produced persisted Groq transcription and extractive notes, while frame classification still returned 500. That narrow workflow is partial evidence; the enriched Render log is needed before another provider call.
+Mocks prove contract handling; they do not prove credentials, DNS, Atlas permissions, provider egress, or serverless routing. This release has actual guest upload evidence for Groq transcription, notes, flashcards, and media exports. Frame classification and slide PDF remain deferred to V2.
 
 The local image resizer is not super-resolution. It uses browser image decode and Canvas interpolation, reports actual output dimensions and elapsed time, and never uploads the image. The public production check downloaded the actual PNG, rather than inferring success from a green UI state.
 
@@ -47,6 +47,6 @@ The local image resizer is not super-resolution. It uses browser image decode an
 
 The guest AI limiter acquires a bounded concurrency lease in MongoDB. It first ensures a counter document exists, then uses one conditional update pipeline to prune expired slots and append the new slot only while the count is under the configured cap. That final update was passed as an array to Mongoose 9 without opting into pipeline handling. Mongoose threw before sending the update to MongoDB, so both Gemini slide classification and Groq transcription failed while acquiring the limiter; provider credentials and Atlas permissions were not the cause.
 
-The fix adds `{ updatePipeline: true }` to the `updateOne()` call. The database condition and slot append remain one atomic operation, so concurrent callers cannot exceed the cap. A local temporary Mongo database verified index creation, job schema writes, quota increments, lease persistence, and rejection after the cap. The database was dropped after the test. After Render confirmed the second fix, the real upload verified transcription and notes; its frame stage still failed. The remaining frame exception needs its safe Render diagnostic before V1 can pass.
+The fix adds `{ updatePipeline: true }` to the `updateOne()` call. The database condition and slot append remain one atomic operation, so concurrent callers cannot exceed the cap. A local temporary Mongo database verified index creation, job schema writes, quota increments, lease persistence, and rejection after the cap. The database was dropped after the test. A separate transcription lock needed the same Mongoose option. Both fixes enabled real hosted transcription/notes/flashcard workflows; visual slide selection remains V2 scope.
 
 Interview takeaway: distinguish an application driver error from a database server error. Here the MongooseError happened before a command reached MongoDB. Testing the exact model operation against the installed Mongoose version reproduced the exception immediately and ruled out a need to broaden Atlas roles or change indexes.

@@ -2,13 +2,13 @@
 
 Updated: 2026-12-30
 
-## Final V1 closure update
+## Final V1 closure — complete
 
-- Commit `75c2685de17b5dcffe123798a28abc73cd1a4d0a` is pushed to public GitHub `main`. It changes guest caption storage from a bare word array to a validated object containing words, style, color, font size, position, and sync offset. Existing word-array records are normalized on read.
-- Backend regression after the fix: 124 tests, 121 passed, 3 skipped, 0 failed. The focused caption persistence test passed. Root, server, and client dependency audits previously returned 0 vulnerabilities. The current focused security regression covers invalid color input and ownership-scoped caption save/read; existing guest isolation/rate-limit evidence remains valid.
-- Hosted test after the push: anonymous session/create/save/read/delete returned 200/201/200/200/200. The read returned the legacy caption word array only, so production did **not** demonstrate the new settings object. A second attempt after a wait returned the same legacy shape. No AI calls were made. The app/API may be on a newer Vercel deployment while the Render bridge is still on an older revision; `/health` gives only `{ok:true}` and does not expose a commit SHA.
-- **Release blocker:** Render guest service must deploy commit `75c2685` (or a later commit containing it). Then rerun one metadata-only caption save/read test and confirm `style`, `textColor`, `fontSize`, `yPos`, and `syncOffset` survive. Do not declare V1 complete before this passes.
-- Previously verified V1 evidence is retained: Groq transcription and extractive notes persisted from a controlled upload; fresh flashcards used Groq fallback and were persisted; sample downloads/image resizing and Reels audio-preserving export were verified as recorded in `TEST_REPORT.md`. Slide classification and slide PDF are deferred to V2 and are not release blockers.
+- Public GitHub `main` is at `ab136f9ab2bc537ab3dc6f5fa5180bf825e1f951`; application fix `75c2685de17b5dcffe123798a28abc73cd1a4d0a` is confirmed live on Render. No further production changes are planned for V1.
+- Anonymous production caption round trip passed: session/create/save/read/delete returned 200/201/200/200/200. Saved `style=neon`, `textColor=#12AB34`, `fontSize=44`, `yPos=71`, `syncOffset=0.25`, and two edited words survived the read. Temporary job was deleted.
+- A production validation probe with unsupported style returned HTTP 400. Owner app remained behind Vercel SSO (302); direct unauthenticated request to Render guest API returned 401 after cold-start wake; guest health returned 200. No secrets were printed.
+- Backend regression: 121 passed, 3 skipped, 0 failed; caption persistence focused test passed 1/1. Root, server, and client dependency audits previously reported zero vulnerabilities. Existing guest isolation, quota, expiration, bridge-token, real Groq, notes, flashcards, SRT/VTT, and audio-preserving MP4 evidence is retained below and in `TEST_REPORT.md`.
+- V1 is closed. Slide classification and slide PDF generation are deferred to V2; Gemini YouTube remains quota/provider-dependent. Neither was called in final verification.
 
 ## Current release
 
@@ -32,17 +32,13 @@ Updated: 2026-12-30
 
 ## Media pipeline root cause and current status
 
-The owner confirmed Render commit `d249d84` live, then later confirmed `47719c7` live at 8:24 PM IST. A controlled anonymous H.264/AAC speech-and-slide upload run after that confirmation created a job; frame classification still returned HTTP 500. The transcription lock fix worked: Groq returned a 208-character transcript with 37 word records, and the notes stage persisted 632 characters of extractive notes. The job was retrievable afterward (200). This single fixture confirms the narrow transcription/notes path, not general accuracy or human-lecture quality. No slide results, flashcards, PDF, or uploaded-job Reels output were inspected. Separately, the public bundled sample route downloaded valid SRT and VTT files (1,422 and 1,358 bytes) in mobile headless Chromium without provider requests. The full production run took about 29.9 seconds; the Groq transcription metric was 1,647 ms.
-
-The frame-stage failure remains a release blocker. The Vercel response only exposes a generic error; the credential-safe enriched Render message/stack from the run is required to identify its cause. Do not repeat Gemini/provider calls until that frame exception is reviewed.
+Earlier frame-stage HTTP 500 evidence is retained as historical evidence only. The release scope explicitly defers frame classification and slide PDFs to V2; they are not V1 blockers. The final controlled audio upload independently verified notes and Groq fallback flashcards, and hosted Reels output was inspected for audio codec and decoded RMS.
 
 ## Worktree and next actions
 
 - Sanitized public candidate: `/private/tmp/studysnap-public-source-release`; original workspace and protected owner application remain untouched.
-- Public `main` has source commit `75c2685de17b5dcffe123798a28abc73cd1a4d0a`. Backend tests pass (121, 3 skipped); the production bridge has not yet been behaviorally confirmed on this source revision.
-- Do not reopen the `/frames` error: frame classification and slide PDF generation are explicitly deferred to V2.
-- Next action is to deploy the public Render guest bridge from commit `75c2685` and run one no-AI, disposable guest metadata save/read for caption style/color/size/position/sync offset; delete the test job afterward.
-- Once settings survive the hosted read, record the Render revision if available, rerun the focused and essential regression checks, and close V1. If the service still returns the legacy word-array shape, leave V1 open and report the deployment blocker.
+- Public `main` and local checkout are clean at `ab136f9ab2bc537ab3dc6f5fa5180bf825e1f951`; the latest source and docs are published.
+- Final no-AI caption persistence and production security checks passed. V1 is frozen; do not start V2 or edit production without a new user request.
 
 ## Security and hosting
 
