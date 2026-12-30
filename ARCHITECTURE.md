@@ -9,7 +9,8 @@ flowchart LR
   Browser[Anonymous browser]
   Media[HTML video + Canvas]
   Wasm[Lazy FFmpeg.wasm]
-  GuestAPI[Vercel Node guest function]
+  Gateway[Vercel Node streaming gateway]
+  GuestAPI[Dedicated Render Free guest API]
   Cookie[Signed HttpOnly guest cookie]
   GuestDB[(Dedicated Atlas guest database)]
   Groq[Groq Whisper + chat]
@@ -18,7 +19,8 @@ flowchart LR
 
   Browser --> Media
   Media --> Wasm
-  Media -->|bounded frames/audio metadata| GuestAPI
+  Media -->|bounded frames/audio metadata| Gateway
+  Gateway -->|private bridge token| GuestAPI
   GuestAPI --> Cookie
   Cookie --> GuestDB
   GuestAPI --> Groq
@@ -42,8 +44,8 @@ Direct YouTube analysis passes a validated canonical URL to Gemini from the serv
 - Idempotency keys protect job creation and provider stages from double submissions. A failed stage does not delete successful transcript/frame metadata.
 - Atomic database counters cap guest and global daily use. Database leases cap active provider calls to one per guest and two globally by default.
 - Request sizes, video metadata, frame counts, audio bytes, durations, word timings, and provider output are validated. Logs contain only bounded error metadata, not credentials or media payloads.
-- All AI credentials are server-only `GUEST_*` values. Vercel refuses secret values prefixed with `PUBLIC_` because those names imply client exposure.
+- Atlas and provider credentials plus the signing secret are server-only `GUEST_*` values on the dedicated Render guest service. Vercel stores only the Render origin and bridge token. Vercel refuses secret values prefixed with `PUBLIC_` because those names imply client exposure.
 
 ## Deployment constraint
 
-Vercel Hobby function outbound addresses are dynamic and Vercel does not publish a fixed allowlist range. A direct Atlas connection therefore cannot be restricted to a stable Vercel IP on Hobby. The guest connection must use a separately scoped Atlas user/database and an approved network path. Do not widen a production Atlas allowlist to `0.0.0.0/0`; use a narrowly authenticated persistence bridge if the current Atlas policy cannot accept Vercel's dynamic egress.
+Vercel Hobby function outbound addresses are dynamic and Vercel does not publish a fixed allowlist range. The Vercel gateway therefore does not connect directly to Atlas. The dedicated Render guest service uses regional Render outbound ranges and a separately scoped Atlas user/database. Add only the service's displayed regional ranges to Atlas; do not widen the production allowlist to `0.0.0.0/0`.

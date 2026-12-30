@@ -26,7 +26,8 @@ flowchart LR
     Video[Local source video]
     Decode[HTML video + Canvas]
     Audio[Lazy FFmpeg.wasm audio compression]
-    API[Vercel Node function\npublic guest API]
+    API[Vercel Node gateway\nstreaming proxy]
+    Bridge[Dedicated Render Free guest API]
     Auth[Signed guest session\nowner-scoped operations]
     Store[(MongoDB Atlas\nstudysnap_public only)]
     Groq[Groq Whisper + Groq chat]
@@ -37,14 +38,15 @@ flowchart LR
     Video -. stays on device .-> Decode
     Decode --> Audio
     Decode -->|bounded frames + compressed audio| API
-    API --> Auth
+    API -->|private bridge token| Bridge
+    Bridge --> Auth
     Auth --> Store
-    API --> Groq
-    API --> Gemini
+    Bridge --> Groq
+    Bridge --> Gemini
     Visitor --> Export
 ```
 
-The public deployment is a separate Vercel project. It does not share the private application's guest jobs or database credentials. The API accepts only same-origin browser mutations and validates a signed guest cookie on each data operation. Jobs and counters are scoped to the guest hash and expire. The default guest limits are three video jobs per guest per UTC day, fifty globally, two concurrent AI calls, and twenty-four-hour retention. Operators can lower these limits through server-only configuration.
+The public deployment is a separate Vercel project and a dedicated Render Free guest API service. It does not share the private application's guest jobs or database credentials. Vercel streams same-origin requests to the Render service with a private gateway token; the Render service rejects direct requests that lack that token. The guest service validates a signed cookie on each data operation. Jobs and counters use a separately scoped Atlas database credential and expire. The default guest limits are three video jobs per guest per UTC day, fifty globally, two concurrent AI calls, and twenty-four-hour retention. Operators can lower these limits through server-only configuration.
 
 ## Engineering and performance notes
 
@@ -82,11 +84,11 @@ The Vite client runs at `http://localhost:5173`; the local API runs at `http://1
 
 ## Public guest configuration
 
-The separate public project requires a dedicated MongoDB database/user restricted to the `studysnap_public` database, a random session signing secret, the exact public origin, and server-only Groq/Gemini credentials. Keep all values in Vercel Production environment variables named `GUEST_*`; Vercel treats `PUBLIC_*` names as browser-visible and rejects them as secrets. The public application uses its own guest database URI and never uses the owner's production database URI.
+The separate guest-only Render service requires an Atlas user restricted to the `studysnap_public` database, its own session signing secret, an internal bridge token, the exact public origin, and server-only Groq/Gemini credentials. Keep these in Render's server environment. The Vercel Production project needs only the Render service origin and the same internal bridge token. Use server-only `GUEST_*` names; Vercel treats `PUBLIC_*` names as browser-visible and rejects them as secrets. The guest service uses its own database URI and never uses the owner's production database URI.
 
-The guest API is fail-closed when database or session configuration is missing. AI capabilities are reported unavailable if provider keys are absent; the bundled sample continues to work. Do not solve MongoDB egress restrictions by adding a broad Atlas IP allowlist. Vercel Hobby functions use dynamic outbound IPs without a published fixed range; if Atlas's existing network policy cannot safely permit the guest function, use a narrowly authenticated persistence bridge rather than widening database access.
+The guest API is fail-closed when database or session configuration is missing. AI capabilities are reported unavailable if provider keys are absent; the bundled sample continues to work. Do not solve MongoDB egress restrictions by adding a broad Atlas IP allowlist. Vercel Hobby functions use dynamic outbound IPs without a published fixed range, so the public Render guest service is the database egress boundary. Add only the service's regional Render egress ranges to Atlas, and use an Atlas user restricted to `studysnap_public`.
 
-For a Vercel deployment, configure the project root at the repository root so `vercel.json` can build the client and deploy only `api/public/guest/[...path].mjs`. The private app's protected Vercel project and the original Render service are separate and must not be repointed to this project.
+For Vercel, configure the public project root at the repository root. `vercel.json` builds the client and deploys only `api/public/guest/[...path].mjs`, a bounded streaming gateway. For Render, create the separate guest-only service from `render.yaml`; it does not run FFmpeg or the legacy media worker. The private app's protected Vercel project and original Render service are separate and must not be repointed.
 
 ## Verification status
 
@@ -101,8 +103,6 @@ For a Vercel deployment, configure the project root at the repository root so `v
 | Private application | Existing deployment is protected and was not changed by this public-demo branch. |
 
 The guest backend deliberately reports partial completion when a real slide PDF is not generated. The bundled sample contains no slide PDF or source video. Do not claim a PDF, caption, transcript, or AI result exists unless that artifact was actually produced.
-
-See the concise [feature acceptance matrix](FEATURE_MATRIX.md), [test report](TEST_REPORT.md), [architecture notes](ARCHITECTURE.md), and [learning guide](LEARNING_GUIDE.md) for current evidence and limitations.
 
 ## Security
 

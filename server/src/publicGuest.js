@@ -100,14 +100,14 @@ function parseGuestCookie(req, secret) {
   catch { return null; }
 }
 
-export function isAllowedSameOriginMutation(req, origins) {
+export function isAllowedSameOriginMutation(req, origins, { trustedGateway = false } = {}) {
   const origin = req.headers?.origin;
   const fetchSite = req.headers?.["sec-fetch-site"];
   if (typeof origin !== "string" || !origins.includes(origin) || fetchSite !== "same-origin") return false;
   try {
     const parsed = new URL(origin);
     const requestHost = String(req.headers?.host || "").toLowerCase();
-    return parsed.protocol === "https:" && parsed.host.toLowerCase() === requestHost;
+    return parsed.protocol === "https:" && (trustedGateway || parsed.host.toLowerCase() === requestHost);
   } catch { return false; }
 }
 
@@ -398,7 +398,7 @@ export function createPublicGuestApp({ env = process.env, modelsProvider = getPu
   app.use(express.json({ limit: "256kb", strict: true }));
   app.use((req, res, next) => {
     if (!config.ready) return res.status(503).json({ error: "The public guest service is not configured." });
-    if (!["GET", "HEAD", "OPTIONS"].includes(req.method) && !isAllowedSameOriginMutation(req, config.allowedOrigins)) {
+    if (!["GET", "HEAD", "OPTIONS"].includes(req.method) && !isAllowedSameOriginMutation(req, config.allowedOrigins, { trustedGateway: req.studysnapGatewayTrusted === true })) {
       return res.status(403).json({ error: "This request must come from the StudySnap public application." });
     }
     if (req.path === "/session" && req.method === "POST") return next();

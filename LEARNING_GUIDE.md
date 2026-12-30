@@ -24,4 +24,4 @@ The caption editor's browser code stores word timing and style edits locally for
 
 ## Current production trade-off
 
-Free Vercel Hobby functions have dynamic outbound IPs. MongoDB Atlas cannot target a fixed Vercel Hobby address range. The correct deployment decision is a dedicated least-privilege guest database credential plus an approved safe network path, not a broad IP allowlist. Public AI flows stay disabled until this configuration and real hosted acceptance are complete.
+Free Vercel Hobby functions have dynamic outbound IPs. MongoDB Atlas cannot target a fixed Vercel Hobby address range. The Vercel route therefore acts as a streaming gateway with a server-only token to a separate Render Free guest service. That Render service is the only database client, uses a least-privilege Atlas user for `studysnap_public`, and has no FFmpeg/media-worker capability. Atlas should allow only the service's regional Render egress ranges, never `0.0.0.0/0`. Public AI remains disabled until this configuration and real hosted acceptance are complete.

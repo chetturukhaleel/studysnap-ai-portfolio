@@ -13,14 +13,14 @@ Against `https://studysnap-recruiter-demo.vercel.app/`, with no Vercel login:
 
 ## Candidate build and local tests
 
-- Public guest Vite build: passed; build completed in 2.17 s after the server-only environment variable rename.
+- Public guest Vite build: passed; client build completed in 2.17 s before the server-only direct-Atlas implementation was replaced by a streaming gateway. The client source is unchanged by that gateway change.
 - Client unit tests: 16/16 passed.
-- Guest API security tests: 12/12 passed with storage/provider adapters and local test requests.
-- Backend regression: 112 passed, 3 skipped, 0 failed.
+- Guest API and gateway security tests: 14/14 passed with storage/provider adapters and local test requests.
+- Backend regression after adding the guest-only Render server and Vercel gateway: 114 passed, 3 skipped, 0 failed.
 - Guest Playwright E2E with controlled/mock API: Chromium 5/5 (14.1 s), WebKit 5/5 (11.9 s).
 - Local public sample Playwright: Chromium 3/3 (8.5 s), WebKit 3/3 (6.7 s), before the anonymous hosted run.
 - `npm audit --audit-level=low`: root, server, and client each reported 0 vulnerabilities.
-- Official Gitleaks 8.30.1: sanitized candidate worktree, 91-commit candidate history, public guest build output, and selected screenshots reported no findings. The public snapshot uses a new one-commit history so previous author metadata and QA media are not carried forward.
+- Official Gitleaks 8.30.1: the sanitized initial snapshot, one-commit history, public guest build output, and selected screenshots reported no findings before the gateway/Render addition. The final forward commit must be rescanned before deployment. The repository uses a new one-commit history so previous author metadata and QA media are not carried forward.
 - `git diff --check`: passed after removing two trailing blank lines.
 
 ## Measured browser performance
@@ -36,4 +36,4 @@ This is a single machine/network observation, not a percentile or a benchmark fo
 
 ## Not yet verified
 
-Real anonymous Groq/Gemini requests, Atlas writes, guest isolation under a real database credential, direct uploaded-video outputs, and production captioned MP4 exports are not claimed. Public Production has no guest Atlas URI or provider keys. API security tests use test adapters rather than production services.
+Real anonymous Groq/Gemini requests, Atlas writes, guest isolation under a real database credential, direct uploaded-video outputs, and production captioned MP4 exports are not claimed. The public Render guest service is not yet created or configured, and Vercel's gateway origin/token are not set. API security tests use test adapters rather than production services.

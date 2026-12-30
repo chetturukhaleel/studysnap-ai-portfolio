@@ -1,0 +1,25 @@
+services:
+  - type: web
+    name: studysnap-public-guest-api
+    runtime: node
+    plan: free
+    region: singapore
+    branch: main
+    buildCommand: npm ci --ignore-scripts && npm --prefix server ci --ignore-scripts
+    startCommand: npm --prefix server run start:public-guest
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: GUEST_MONGODB_URI
+        sync: false
+      - key: GUEST_SESSION_SECRET
+        sync: false
+      - key: GUEST_ALLOWED_ORIGIN
+        value: https://studysnap-recruiter-demo.vercel.app
+      - key: GUEST_BRIDGE_TOKEN
+        sync: false
+      - key: GUEST_GROQ_API_KEY
+        sync: false
+      - key: GUEST_GEMINI_API_KEY
+        sync: false

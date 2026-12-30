@@ -4,6 +4,7 @@
   "type": "module",
   "scripts": {
     "start": "node local.js",
+    "start:public-guest": "node publicGuestServer.js",
     "dev": "nodemon local.js",
     "test": "node --test tests/*.test.js",
     "postinstall": "bash scripts/install-linux-media-tools.sh"
