@@ -129,7 +129,8 @@ test("guest cookies are HMAC checked and only a hash becomes the owner identifie
   const ownerHash = verifyGuestCookie(cookie, SECRET);
   assert.match(ownerHash, /^[a-f0-9]{64}$/);
   assert.notEqual(ownerHash, token);
-  assert.equal(verifyGuestCookie(`${cookie.slice(0, -1)}x`, SECRET), null);
+  const alteredSignature = `${cookie.slice(0, -1)}${cookie.endsWith("x") ? "y" : "x"}`;
+  assert.equal(verifyGuestCookie(alteredSignature, SECRET), null);
   assert.equal(verifyGuestCookie(cookie, "a-different-session-secret-with-over-32-characters"), null);
   assert.equal(verifyGuestCookie(`${cookie}; attacker=1`, SECRET), ownerHash);
 });

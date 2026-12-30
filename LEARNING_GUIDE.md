@@ -25,3 +25,16 @@ The caption editor's browser code stores word timing and style edits locally for
 ## Current production trade-off
 
 Free Vercel Hobby functions have dynamic outbound IPs. MongoDB Atlas cannot target a fixed Vercel Hobby address range. The Vercel route therefore acts as a streaming gateway with a server-only token to a separate Render Free guest service. That Render service is the only database client, uses a least-privilege Atlas user for `studysnap_public`, and has no FFmpeg/media-worker capability. Atlas should allow only the service's regional Render egress ranges, never `0.0.0.0/0`. Public AI remains disabled until this configuration and real hosted acceptance are complete.
+# Public deployment incident: nested Vercel API routes
+
+The anonymous Vercel session route worked, but job detail operations returned a platform 404 before reaching Express. Vercel request metadata identified those URLs as `pathType=not_found`; the failure was in edge routing, not MongoDB ownership logic.
+
+The fix rewrites `/api/public/guest/:path*` to one root-level function and carries the captured, validated suffix as a query parameter. The gateway restores only the fixed `/api/public/guest` prefix before contacting Render. This keeps all guest endpoints on one function and avoids exposing an arbitrary upstream path. A regression test checks the reconstructed URL. The same release also converts upstream HTML 5xx pages into safe JSON so infrastructure markup cannot appear in the app.
+
+For interviews: this is an example of using production request evidence to separate routing failure from application failure. After the fix, the same nested job request reached the guest API, and live tests verified create/read/delete plus cross-session 404 isolation.
+
+# Hosted verification versus local tests
+
+Mocks prove contract handling; they do not prove credentials, DNS, Atlas permissions, provider egress, or serverless routing. This release therefore marks the public guest persistence path as production-verified only after real Atlas operations, and marks media AI as blocked after the real upload's frame and transcription requests returned 500. The remaining Render log is the next evidence required before another provider request.
+
+The local image resizer is not super-resolution. It uses browser image decode and Canvas interpolation, reports actual output dimensions and elapsed time, and never uploads the image. The public production check downloaded the actual PNG, rather than inferring success from a green UI state.

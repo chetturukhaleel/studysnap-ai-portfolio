@@ -4,15 +4,15 @@ StudySnap turns a lecture video into study notes and flashcards, and turns spoke
 
 ## Try it
 
-- **Public recruiter demo:** [studysnap-recruiter-demo.vercel.app](https://studysnap-recruiter-demo.vercel.app/) — anonymous access to the bundled Sample Lecture and local-only interactions. The current deployed URL remains the previously verified static sample while isolated guest service configuration is being completed.
+- **Public recruiter app:** [studysnap-recruiter-demo.vercel.app](https://studysnap-recruiter-demo.vercel.app/) — anonymous guest sessions, isolated job persistence, the bundled Sample Lecture, and browser-local image resizing are live. The guest media UI is deployed, but the first real anonymous transcription and frame-classification stages returned HTTP 500; do not treat AI upload processing as verified until that service error is diagnosed.
 - **Owner application:** [studysnap-ai-wheat.vercel.app](https://studysnap-ai-wheat.vercel.app/) — private and protected by Vercel Authentication.
 
-The source branch contains the public guest implementation, but real guest AI and persistence are only enabled after the public project's isolated server-only credentials and guest database connection are configured. Do not treat the current sample-only deployment as proof of anonymous AI processing.
+The public guest API uses a separate Render service and Atlas database credential. A server-side gateway token is held in Vercel and Render only. The protected owner application remains a separate Vercel project.
 
 ## Features
 
 - **Sample lecture:** bundled notes and flashcards; explore the study and caption interfaces without an account, API request, or provider quota. Sample data is clearly labeled and is not represented as generated output.
-- **Browser-first video study workflow:** native browser video decoding and Canvas frame sampling, with lazy FFmpeg.wasm audio compression. The browser submits bounded JPEG frames and compressed audio rather than the source video. The guest API enforces source metadata, duration, payload, frame, daily request, and concurrency limits.
+- **Browser-first video study workflow (implemented; hosted AI stages currently blocked):** native browser video decoding and Canvas frame sampling, with lazy FFmpeg.wasm audio compression. The browser submits bounded JPEG frames and compressed audio rather than the source video. Hosted tests confirmed job creation and bounded requests, but the current Render service returns HTTP 500 for frame classification and transcription; no transcript or notes are claimed from that test.
 - **Transcription and study materials:** server-side Groq Whisper word timestamps, source-grounded notes, and validated flashcards with a Groq fallback. Direct Gemini YouTube analysis can produce notes when the provider's public URL input and quota are available; it does not provide the downloaded source, transcript, slides, or captions.
 - **Reels Caption Studio:** editable word timing, eleven caption presets, synchronization offset, SRT/VTT downloads, and local captioned MP4 export. A guest must reselect the original video for a burned-in export; sample media has no source footage.
 - **Image resizing:** local browser-side resampling and downloadable PNG output. This is conventional interpolation, not AI super-resolution.
@@ -52,8 +52,11 @@ The public deployment is a separate Vercel project and a dedicated Render Free g
 
 - The browser extracts frames and audio once, keeps source footage local, and sends bounded stages sequentially. Retries use idempotency keys and do not create a second job.
 - FFmpeg.wasm and route modules are lazy-loaded. The media WASM asset is about 34.7 MB uncompressed (about 12.2 MB gzip); it is fetched only when local audio or MP4 work needs it.
-- In local automated acceptance, the public sample and guest UI suites passed in Chromium and WebKit; the video export fixture completed in 8.63 seconds for a 7.708-second 640×360 clip. This is a controlled local fixture, not a hosted benchmark.
-- No anonymous hosted AI end-to-end timing is claimed until the isolated guest database and provider configuration have been verified with real production requests.
+- A real anonymous production check verified session creation, Atlas job create/read/delete, cross-guest list isolation, cross-guest detail returning 404, and a three-job guest limit returning 429 on the fourth create. The rate-limit test deleted all three temporary jobs.
+- A controlled 12.17-second H.264/AAC speech-and-slide fixture was uploaded through the browser. The API created a job, then returned HTTP 500 for both `/frames` and `/transcription`; no AI output was accepted. Render runtime logs are needed to identify the service-side error.
+- A real anonymous image-resize workflow converted a 640×360 PNG to a downloadable 2560×1440 PNG in 0.09 seconds in the browser (single run, local machine). This is conventional Canvas interpolation, not AI super-resolution.
+- The public guest Vercel production deployment is `dpl_Ap1VsHzMCTvBLcqduQhzeMJ4sa7E`, deployed from public source commit `0817fe7`. A route-mapping defect was fixed after Vercel request logs showed nested job paths as `not_found`.
+- Local guest E2E suites previously passed with controlled fixtures and mocked service responses; they do not override the failed real hosted AI result.
 
 ## Technology
 
@@ -99,7 +102,9 @@ For Vercel, configure the public project root at the repository root. `vercel.js
 | Client unit tests | 16/16 passed. |
 | Browser tests | Guest E2E: 5/5 Chromium and 5/5 WebKit; bundled sample: 3/3 in each engine. Browser tests used controlled local fixtures/mocked service responses. |
 | Production build | Public guest Vite build passed locally. |
-| Real anonymous hosted processing | **Not yet verified.** Current public URL remains the sample-only deployment pending guest database network and isolated provider configuration. |
+| Real anonymous hosted processing | **Failed / blocked.** A controlled H.264/AAC upload created a guest job but frame classification and transcription returned HTTP 500. Render logs were not available through the current CLI session; no generated transcript, notes, or cards are claimed. |
+| Guest Atlas isolation and quota | **Verified on production.** Two anonymous sessions were isolated; owner deletion succeeded; configured per-guest daily job limit was enforced. |
+| Public image resizing and download | **Verified on production.** Actual 2560×1440 PNG downloaded from a 640×360 input. |
 | Private application | Existing deployment is protected and was not changed by this public-demo branch. |
 
 The guest backend deliberately reports partial completion when a real slide PDF is not generated. The bundled sample contains no slide PDF or source video. Do not claim a PDF, caption, transcript, or AI result exists unless that artifact was actually produced.

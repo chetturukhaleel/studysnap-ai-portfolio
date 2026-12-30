@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { PassThrough } from "node:stream";
 import gateway from "../../api/public-guest.mjs";
 import { createPublicGuestBridgeServer, hasValidGuestBridgeToken } from "../src/publicGuestBridgeServer.js";
-import { isAllowedSameOriginMutation } from "../src/publicGuest.js";
+import { isAllowedSameOriginMutation, redactGuestDiagnosticText } from "../src/publicGuest.js";
 
 class CaptureResponse extends PassThrough {
   constructor() {
@@ -136,4 +136,12 @@ test("Render guest bridge requires a high-entropy internal token before trusting
   };
   assert.equal(isAllowedSameOriginMutation(request, ["https://studysnap-recruiter-demo.vercel.app"]), false);
   assert.equal(isAllowedSameOriginMutation(request, ["https://studysnap-recruiter-demo.vercel.app"], { trustedGateway: true }), true);
+});
+
+test("guest diagnostic text redacts database URLs, provider keys and secret assignments", () => {
+  const message = redactGuestDiagnosticText("MongooseError: mongodb+srv://guest:password@cluster.example/studysnap_public GUEST_BRIDGE_TOKEN=bridge-secret gsk_12345678901234567890");
+  assert.doesNotMatch(message, /password@cluster|bridge-secret|gsk_1234567890/);
+  assert.match(message, /\[redacted-mongodb-uri\]/);
+  assert.match(message, /\[redacted-secret\]/);
+  assert.match(message, /\[redacted-guest-setting\]/);
 });

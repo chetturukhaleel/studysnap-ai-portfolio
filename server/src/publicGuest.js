@@ -22,6 +22,27 @@ function httpError(status, message, code) {
   return Object.assign(new Error(message), { status, code });
 }
 
+export function redactGuestDiagnosticText(value) {
+  return String(value || "")
+    .replace(/mongodb(?:\+srv)?:\/\/[^\s"'<>]+/gi, "[redacted-mongodb-uri]")
+    .replace(/\b(Bearer|Basic)\s+[^\s"'<>]+/gi, "$1 [redacted]")
+    .replace(/\b(?:gsk|AIza|rnd)_[A-Za-z0-9_-]{8,}\b/g, "[redacted-secret]")
+    .replace(/(authorization|api[_-]?key|access[_-]?token|password|secret|token)(\s*[=:]\s*)[^\s,;"'<>]+/gi, "$1$2[redacted]")
+    .replace(/\bGUEST_[A-Z0-9_]+\s*=\s*[^\s,;"'<>]+/gi, "[redacted-guest-setting]")
+    .replace(/[\r\n\x00-\x1f]+/g, " ")
+    .slice(0, 500);
+}
+
+function safeGuestErrorDetails(error) {
+  const rawStack = typeof error?.stack === "string" ? error.stack.split("\n").slice(0, 5).join(" | ") : "";
+  return {
+    message: redactGuestDiagnosticText(error?.message || "(no error message)"),
+    stack: redactGuestDiagnosticText(rawStack),
+    causeName: typeof error?.cause?.name === "string" ? error.cause.name.slice(0, 80) : null,
+    causeCode: typeof error?.cause?.code === "string" || typeof error?.cause?.code === "number" ? String(error.cause.code).slice(0, 80) : null,
+  };
+}
+
 function boundedInt(value, fallback, min, max) {
   const parsed = Number.parseInt(value, 10);
   return Number.isFinite(parsed) ? Math.min(max, Math.max(min, parsed)) : fallback;
@@ -792,11 +813,18 @@ export function createPublicGuestApp({ env = process.env, modelsProvider = getPu
     return res.json({ success: true });
   }));
 
-  app.use((error, _req, res, _next) => {
+  app.use((error, req, res, _next) => {
     if (error?.code === "LIMIT_FILE_SIZE") return res.status(413).json({ error: "A frame exceeds the public 400 KB per-frame limit." });
     if (error?.code?.startsWith("LIMIT_")) return res.status(413).json({ error: "This public media request exceeds its bounded upload limits." });
     const status = Number.isInteger(error?.status) ? error.status : 500;
-    if (status >= 500) console.error("Public guest stage failed", JSON.stringify({ name: error?.name || "Error", code: error?.code || null, status }));
+    if (status >= 500) console.error("Public guest stage failed", JSON.stringify({
+      stage: String(req.route?.path || req.path || "unknown").slice(0, 120),
+      method: String(req.method || "unknown").slice(0, 12),
+      name: String(error?.name || "Error").slice(0, 80),
+      code: error?.code === undefined || error?.code === null ? null : String(error.code).slice(0, 80),
+      status,
+      ...safeGuestErrorDetails(error),
+    }));
     const message = status >= 500 && status !== 503 ? "StudySnap could not finish this public processing stage. Completed results remain available." : String(error?.message || "The public request could not be completed.").slice(0, 240);
     return res.status(status).json({ error: message, ...(status >= 500 ? { retryable: status === 503 || status === 504 } : {}) });
   });

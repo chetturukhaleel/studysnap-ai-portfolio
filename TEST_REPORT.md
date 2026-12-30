@@ -1,46 +1,36 @@
 # Test report
 
-Run date: 2026-12-30. Tests are separated by whether they used the real public deployment, a local fixture, or test adapters.
+Run date: 2026-12-30. This report separates live anonymous evidence from local tests and provider-dependent failures.
 
-## Anonymous hosted sample
+## Live production checks
 
-Against `https://studysnap-recruiter-demo.vercel.app/`, with no Vercel login:
+- Vercel deployment `dpl_Ap1VsHzMCTvBLcqduQhzeMJ4sa7E` is Ready and aliases `https://studysnap-recruiter-demo.vercel.app/`. Source deployed: public repository commit `0817fe7`.
+- Render guest `/health`: HTTP 200, `{ "ok": true }` after the free service woke. Direct unauthenticated Render guest API request: 401.
+- Anonymous Vercel guest session: 200 and Secure/HttpOnly cookie; guest capabilities reported configured provider flags. No key values were requested or displayed.
+- Atlas isolation: two cookie jars. A created job and read it (201/200); B could not read it (404) and its list did not include A's job. A deleted it (200).
+- Per-guest rate limit: advertised limit 3; three metadata-only creates returned 201 and the fourth returned 429. All three temporary test jobs were deleted.
+- Anonymous browser-first upload: controlled 12.17-second H.264/AAC 640×360 video, generated locally using offline macOS speech and a slide image. The browser created a job; frame classification and Whisper transcription endpoints returned HTTP 500. The flow then marked the job failed. No AI result was accepted. Render service logs are required to identify the internal/provider cause.
+- Anonymous image resizing: 640×360 PNG processed in 0.09 s (single browser run) to 2560×1440; downloaded output was 527,458 bytes and `sips` confirmed dimensions.
+- Anonymous Chromium sample check: homepage and guest limits loaded, sample flashcard was interactive, sample caption edit saved in browser storage, and 390×844 layout had no horizontal overflow.
+- Private owner URL remained protected; anonymous request returned HTTP 302 to Vercel SSO.
 
-- Chromium: 3/3 Playwright tests passed in 9.9 s.
-- WebKit: 3/3 passed in 9.0 s.
-- Covered sample notes and library, mobile flashcard flip/readability, browser-local caption edits after refresh, unknown sample IDs, and absence of requests to AI providers, Render, or app API routes.
-- HTTP response for the homepage: 200. This is evidence for the existing sample-only deployment, not guest AI processing.
+## Routing fix
 
-## Candidate build and local tests
+Vercel request metadata initially showed nested guest paths such as `/api/public/guest/jobs/:id` as `pathType=not_found`, even though `/session` and `/jobs` worked. The source now rewrites `/api/public/guest/:path*` to a single gateway function with a validated captured path. The production build manifest contains the nested catch-all rewrite, and live request metadata after deployment showed nested GET/DELETE paths reaching the streaming function. Regression verifies the rewrite path and replaces Render HTML 5xx pages with safe JSON.
 
-- Public guest Vite build: passed; client build completed in 2.17 s before the server-only direct-Atlas implementation was replaced by a streaming gateway. The client source is unchanged by that gateway change.
-- Client unit tests: 16/16 passed.
-- Guest API and gateway security tests: 14/14 passed with storage/provider adapters and local test requests.
-- Backend regression after adding the guest-only Render server and Vercel gateway: 114 passed, 3 skipped, 0 failed.
-- Guest Playwright E2E with controlled/mock API: Chromium 5/5 (14.1 s), WebKit 5/5 (11.9 s).
-- Local public sample Playwright: Chromium 3/3 (8.5 s), WebKit 3/3 (6.7 s), before the anonymous hosted run.
-- Vercel Production build of public GitHub `main` at `71e2d99`: passed with `vercel build --prod`; Vite completed in 2.43 s and the complete Vercel build reported success. This was build-only validation.
-- `npm audit --audit-level=low`: root, server, and client each reported 0 vulnerabilities.
-- Official Gitleaks 8.30.1: the sanitized source history, source tree, selected screenshots, Vercel build output, and generated assets reported no findings. The public repo uses a new short history so previous author metadata and QA media are not carried forward.
-- `git diff --check`: passed after removing two trailing blank lines.
+## Local regression
 
-## Current hosted deployment
+- Backend: 116 passed, 3 skipped, 0 failed (119 tests). The first sandboxed run was interrupted because tests that bind localhost received `EPERM`; the successful run was authorized outside the restricted network sandbox.
+- Client unit tests: 16 passed, 0 failed.
+- Focused public gateway tests: 4 passed, 0 failed.
+- Public guest Vite build: passed. Vercel production build: passed and packaged `api/public-guest` with the explicit rewrite.
+- `git diff --check`: passed before the latest documentation reconciliation.
+- Previously recorded controlled/mock guest E2E: Chromium 5/5 and WebKit 5/5; these are not evidence of successful hosted AI processing.
+- Previous dependency audits and Gitleaks scans on the sanitized repository reported zero findings. A fresh scan is required after current documentation and gateway changes.
 
-- Vercel public Production remains the pre-existing sample deployment `dpl_GxrJbRsBvaoqG5dzVHhXQLRrC7uB`, Ready and created on 2026-12-30 at 13:04 IST. It is not the gateway commit; the project currently has no Production environment variables.
-- The anonymous owner URL still returned HTTP 302 to Vercel SSO. The private deployment was not changed.
-- The public Render guest service has not been created. No guest database credential, provider keys, egress allowlist, or bridge token were provisioned.
+## Not verified or blocked
 
-## Measured browser performance
-
-One anonymous headless Chromium measurement of the current sample-only Production homepage:
-
-| Pass | HTTP | DOMContentLoaded | load event | LCP | transferred resources |
-| --- | ---: | ---: | ---: | ---: | ---: |
-| First visit in this browser context | 200 | 1,183 ms | 1,199 ms | 1,612 ms | 146,958 bytes across 11 resources |
-| Immediate repeat navigation | 200 | 208 ms | 209 ms | 552 ms | 3,000 bytes across 11 resources |
-
-This is a single machine/network observation, not a percentile or a benchmark for guest AI requests.
-
-## Not yet verified
-
-Real anonymous Groq/Gemini requests, Atlas writes, guest isolation under a real database credential, direct uploaded-video outputs, and production captioned MP4 exports are not claimed. The public Render guest service is not yet created or configured, and Vercel's gateway origin/token are not set. API security tests use test adapters rather than production services.
+- Real Groq transcription, notes, flashcards, Gemini YouTube analysis, slide classification, and uploaded-job caption exports are not production-verified. The only real hosted upload failed at frame and transcription stages with 500.
+- No live PDF artifact was generated; the guest API does not implement slide PDFs.
+- Render request-level error logs are not available to the current CLI identity. No repeat AI upload was attempted after the single valid speech fixture failed.
+- Cold-start timing and full media export on the hosted guest service were not measured.
