@@ -31,7 +31,23 @@ export default async function publicGuestGateway(req, res) {
   let incoming;
   try { incoming = new URL(String(req.url || ""), "https://studysnap.invalid"); }
   catch { return sendJson(res, 400, "The public guest request path is invalid."); }
-  if (!(incoming.pathname === PREFIX || incoming.pathname.startsWith(`${PREFIX}/`))) return sendJson(res, 404, "Public guest route not found.");
+  // Vercel's plain /api filesystem routes do not reliably route nested dynamic
+  // segments. Production rewrites /api/public/guest/* to /api/public-guest and
+  // provides the captured suffix in ?path=. Keep the direct path form for local
+  // unit tests and compatible runtimes.
+  let guestPath = incoming.pathname;
+  if (guestPath === "/api/public-guest") {
+    const capturedPath = String(req.query?.path || "");
+    if (!capturedPath || capturedPath.includes("\\") || /[\r\n\0]/.test(capturedPath)) return sendJson(res, 400, "The public guest request path is invalid.");
+    const suffix = capturedPath.startsWith("/") ? capturedPath : `/${capturedPath}`;
+    try { guestPath = new URL(`${PREFIX}${suffix}`, "https://studysnap.invalid").pathname; }
+    catch { return sendJson(res, 400, "The public guest request path is invalid."); }
+    if (!(guestPath.startsWith(`${PREFIX}/`))) return sendJson(res, 400, "The public guest request path is invalid.");
+  }
+  if (!(guestPath === PREFIX || guestPath.startsWith(`${PREFIX}/`))) return sendJson(res, 404, "Public guest route not found.");
+  const forwardedQuery = new URLSearchParams(incoming.searchParams);
+  forwardedQuery.delete("path");
+  const suffixQuery = forwardedQuery.size ? `?${forwardedQuery.toString()}` : "";
 
   const declaredLength = Number(req.headers?.["content-length"] || 0);
   if (Number.isFinite(declaredLength) && declaredLength > MAX_FUNCTION_BODY_BYTES) return sendJson(res, 413, "This public request exceeds the bounded gateway size.");
@@ -49,13 +65,21 @@ export default async function publicGuestGateway(req, res) {
   res.on("close", () => { if (!res.writableEnded) controller.abort(new Error("Guest request disconnected")); });
 
   try {
-    const upstream = await fetch(`${origin}${incoming.pathname}${incoming.search}`, {
+    const upstream = await fetch(`${origin}${guestPath}${suffixQuery}`, {
       method,
       headers,
       ...(hasBody ? { body: Readable.toWeb(req), duplex: "half" } : {}),
       signal: controller.signal,
       redirect: "manual",
     });
+    const upstreamContentType = upstream.headers.get("content-type") || "";
+    // Render may return an infrastructure-branded HTML page during a free-tier
+    // wake or restart. Never forward that page to the guest UI; keep failures
+    // actionable and avoid exposing upstream markup or diagnostics.
+    if (upstream.status >= 500 && !upstreamContentType.toLowerCase().includes("application/json")) {
+      await upstream.body?.cancel().catch(() => {});
+      return sendJson(res, 503, "Public guest service is temporarily unavailable. The sample remains available; retry later.");
+    }
     res.statusCode = upstream.status;
     for (const name of ["content-type", "cache-control", "retry-after", "vary", "content-disposition"]) {
       const value = upstream.headers.get(name);

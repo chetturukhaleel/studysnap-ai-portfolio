@@ -6,11 +6,12 @@
   "framework": "vite",
   "regions": ["bom1"],
   "functions": {
-    "api/public/guest/[...path].mjs": {
+    "api/public-guest.mjs": {
       "maxDuration": 300
     }
   },
   "rewrites": [
+    { "source": "/api/public/guest/:path*", "destination": "/api/public-guest?path=/:path*" },
     { "source": "/history", "destination": "/index.html" },
     { "source": "/status/:jobId", "destination": "/index.html" },
     { "source": "/flashcards/:jobId", "destination": "/index.html" },

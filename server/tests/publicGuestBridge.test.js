@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { PassThrough } from "node:stream";
-import gateway from "../../api/public/guest/[...path].mjs";
+import gateway from "../../api/public-guest.mjs";
 import { createPublicGuestBridgeServer, hasValidGuestBridgeToken } from "../src/publicGuestBridgeServer.js";
 import { isAllowedSameOriginMutation } from "../src/publicGuest.js";
 
@@ -70,6 +70,54 @@ test("public Vercel guest gateway fails closed and forwards only to the fixed Re
     assert.equal(invalidOrigin.statusCode, 503);
     assert.equal(calls, 0);
   } finally { restore(); }
+});
+
+test("public guest gateway replaces Render HTML 5xx pages with safe JSON", async () => {
+  const oldOrigin = process.env.GUEST_BRIDGE_ORIGIN;
+  const oldToken = process.env.GUEST_BRIDGE_TOKEN;
+  const oldFetch = globalThis.fetch;
+  try {
+    process.env.GUEST_BRIDGE_ORIGIN = "https://guest-api.onrender.com";
+    process.env.GUEST_BRIDGE_TOKEN = "x".repeat(48);
+    globalThis.fetch = async () => new Response("<html>private infrastructure detail</html>", {
+      status: 502,
+      headers: { "content-type": "text/html; charset=utf-8" },
+    });
+    const response = new CaptureResponse();
+    await gateway(request("/api/public/guest/session"), response);
+    assert.equal(response.statusCode, 503);
+    assert.match(response.headers["content-type"], /application\/json/);
+    assert.match(response.text, /temporarily unavailable/i);
+    assert.doesNotMatch(response.text, /private infrastructure detail|<html>/i);
+  } finally {
+    if (oldOrigin === undefined) delete process.env.GUEST_BRIDGE_ORIGIN; else process.env.GUEST_BRIDGE_ORIGIN = oldOrigin;
+    if (oldToken === undefined) delete process.env.GUEST_BRIDGE_TOKEN; else process.env.GUEST_BRIDGE_TOKEN = oldToken;
+    globalThis.fetch = oldFetch;
+  }
+});
+
+test("public guest gateway resolves a Vercel rewrite suffix to the fixed guest prefix", async () => {
+  const oldOrigin = process.env.GUEST_BRIDGE_ORIGIN;
+  const oldToken = process.env.GUEST_BRIDGE_TOKEN;
+  const oldFetch = globalThis.fetch;
+  try {
+    process.env.GUEST_BRIDGE_ORIGIN = "https://guest-api.onrender.com";
+    process.env.GUEST_BRIDGE_TOKEN = "x".repeat(48);
+    let target;
+    globalThis.fetch = async (url) => {
+      target = String(url);
+      return new Response("{\"success\":true}", { status: 200, headers: { "content-type": "application/json" } });
+    };
+    const incoming = Object.assign(request("/api/public-guest?path=jobs/123?bad"), { query: { path: "jobs/123" } });
+    const response = new CaptureResponse();
+    await gateway(incoming, response);
+    assert.equal(response.statusCode, 200);
+    assert.equal(target, "https://guest-api.onrender.com/api/public/guest/jobs/123");
+  } finally {
+    if (oldOrigin === undefined) delete process.env.GUEST_BRIDGE_ORIGIN; else process.env.GUEST_BRIDGE_ORIGIN = oldOrigin;
+    if (oldToken === undefined) delete process.env.GUEST_BRIDGE_TOKEN; else process.env.GUEST_BRIDGE_TOKEN = oldToken;
+    globalThis.fetch = oldFetch;
+  }
 });
 
 test("Render guest bridge requires a high-entropy internal token before trusting forwarded origins", () => {
