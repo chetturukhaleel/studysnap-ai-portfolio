@@ -1,0 +1,21 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "installCommand": "npm ci && npm --prefix server ci --ignore-scripts && npm --prefix client ci",
+  "buildCommand": "npm --prefix client run build:public-guest",
+  "outputDirectory": "client/dist",
+  "framework": "vite",
+  "regions": ["bom1"],
+  "functions": {
+    "api/public/guest/[...path].mjs": {
+      "maxDuration": 300
+    }
+  },
+  "rewrites": [
+    { "source": "/history", "destination": "/index.html" },
+    { "source": "/status/:jobId", "destination": "/index.html" },
+    { "source": "/flashcards/:jobId", "destination": "/index.html" },
+    { "source": "/reels/:jobId", "destination": "/index.html" },
+    { "source": "/reels-creator", "destination": "/index.html" },
+    { "source": "/upscale", "destination": "/index.html" }
+  ]
+}

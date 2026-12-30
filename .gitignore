@@ -1,0 +1,58 @@
+# Dependencies
+node_modules/
+client/node_modules/
+server/node_modules/
+
+# Build outputs
+dist/
+client/dist/
+dist-ssr/
+
+# Environment & Secrets (NEVER COMMIT)
+.env
+.env.*
+!.env.example
+!deploy/oracle/.env.production.example
+!deploy/oracle/.env.app.example
+*.env
+*.env.json
+.lh/
+.vercel/
+
+# Uploaded Media & Generated Assets
+uploads/
+server/uploads/
+server/src/uploads/
+server/server/
+*.mp4
+*.mov
+*.mkv
+*.webm
+*.mp3
+*.ass
+*.pdf
+!qa-evidence/media/*.mp4
+
+# Large Binaries & Models
+*.exe
+*.onnx
+*.traineddata
+server/bin/yt-dlp
+
+# Logs & Runtime Artifacts
+*.log
+npm-debug.log*
+ALIVE.txt
+startup_error.txt
+debug_log.txt
+diagnose_log.json
+
+# OS & Editor Files
+.DS_Store
+Thumbs.db
+.vscode/*
+!.vscode/extensions.json
+.idea/
+.vercel/
+.env.local
+.env.*.local

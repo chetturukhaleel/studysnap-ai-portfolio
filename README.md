@@ -1,0 +1,113 @@
+# StudySnap
+
+StudySnap turns a lecture video into study notes and flashcards, and turns spoken audio into editable, synchronized social-video captions. It is a browser-first portfolio project: the source video stays on the visitor's device while the browser prepares bounded audio and frame requests.
+
+## Try it
+
+- **Public recruiter demo:** [studysnap-recruiter-demo.vercel.app](https://studysnap-recruiter-demo.vercel.app/) — anonymous access to the bundled Sample Lecture and local-only interactions. The current deployed URL remains the previously verified static sample while isolated guest service configuration is being completed.
+- **Owner application:** [studysnap-ai-wheat.vercel.app](https://studysnap-ai-wheat.vercel.app/) — private and protected by Vercel Authentication.
+
+The source branch contains the public guest implementation, but real guest AI and persistence are only enabled after the public project's isolated server-only credentials and guest database connection are configured. Do not treat the current sample-only deployment as proof of anonymous AI processing.
+
+## Features
+
+- **Sample lecture:** bundled notes and flashcards; explore the study and caption interfaces without an account, API request, or provider quota. Sample data is clearly labeled and is not represented as generated output.
+- **Browser-first video study workflow:** native browser video decoding and Canvas frame sampling, with lazy FFmpeg.wasm audio compression. The browser submits bounded JPEG frames and compressed audio rather than the source video. The guest API enforces source metadata, duration, payload, frame, daily request, and concurrency limits.
+- **Transcription and study materials:** server-side Groq Whisper word timestamps, source-grounded notes, and validated flashcards with a Groq fallback. Direct Gemini YouTube analysis can produce notes when the provider's public URL input and quota are available; it does not provide the downloaded source, transcript, slides, or captions.
+- **Reels Caption Studio:** editable word timing, eleven caption presets, synchronization offset, SRT/VTT downloads, and local captioned MP4 export. A guest must reselect the original video for a burned-in export; sample media has no source footage.
+- **Image resizing:** local browser-side resampling and downloadable PNG output. This is conventional interpolation, not AI super-resolution.
+- **Guest privacy:** signed, HttpOnly, Secure, SameSite cookie; server-side owner checks; guest-only database namespace; data TTL; idempotent stages; per-guest and global daily limits; bounded provider concurrency; provider keys remain server-side.
+
+## Architecture
+
+```mermaid
+flowchart LR
+    Visitor[Anonymous browser]
+    Video[Local source video]
+    Decode[HTML video + Canvas]
+    Audio[Lazy FFmpeg.wasm audio compression]
+    API[Vercel Node function\npublic guest API]
+    Auth[Signed guest session\nowner-scoped operations]
+    Store[(MongoDB Atlas\nstudysnap_public only)]
+    Groq[Groq Whisper + Groq chat]
+    Gemini[Gemini direct YouTube\noptional slide classification]
+    Export[Browser SRT/VTT + MP4]
+
+    Visitor --> Decode
+    Video -. stays on device .-> Decode
+    Decode --> Audio
+    Decode -->|bounded frames + compressed audio| API
+    API --> Auth
+    Auth --> Store
+    API --> Groq
+    API --> Gemini
+    Visitor --> Export
+```
+
+The public deployment is a separate Vercel project. It does not share the private application's guest jobs or database credentials. The API accepts only same-origin browser mutations and validates a signed guest cookie on each data operation. Jobs and counters are scoped to the guest hash and expire. The default guest limits are three video jobs per guest per UTC day, fifty globally, two concurrent AI calls, and twenty-four-hour retention. Operators can lower these limits through server-only configuration.
+
+## Engineering and performance notes
+
+- The browser extracts frames and audio once, keeps source footage local, and sends bounded stages sequentially. Retries use idempotency keys and do not create a second job.
+- FFmpeg.wasm and route modules are lazy-loaded. The media WASM asset is about 34.7 MB uncompressed (about 12.2 MB gzip); it is fetched only when local audio or MP4 work needs it.
+- In local automated acceptance, the public sample and guest UI suites passed in Chromium and WebKit; the video export fixture completed in 8.63 seconds for a 7.708-second 640×360 clip. This is a controlled local fixture, not a hosted benchmark.
+- No anonymous hosted AI end-to-end timing is claimed until the isolated guest database and provider configuration have been verified with real production requests.
+
+## Technology
+
+React 19, Vite 7, React Router, Tailwind CSS, Node.js 26, Express, Vercel Node functions, Mongoose/MongoDB Atlas, Groq Whisper and chat models, Google Gemini, HTML video, Canvas, FFmpeg.wasm, Playwright, and Node's built-in test runner.
+
+## Screenshots
+
+These sanitized captures show the bundled sample, not live AI processing.
+
+| Desktop sample | Mobile flashcards |
+| --- | --- |
+| ![Desktop Sample Lecture notes](qa-evidence/browser/public-demo-desktop.png) | ![Mobile sample flashcards](qa-evidence/browser/public-demo-mobile.png) |
+
+## Local setup
+
+Requirements: Node.js 26 and npm. Local server-side video processing additionally uses FFmpeg/FFprobe; the browser-first and sample workflows do not require a local MongoDB instance for the sample.
+
+```sh
+cp .env.example server/.env
+# Set local MONGODB_URI and provider credentials in server/.env if testing AI.
+npm ci
+npm --prefix server ci
+npm --prefix client ci
+npm start
+```
+
+The Vite client runs at `http://localhost:5173`; the local API runs at `http://127.0.0.1:3001`. Never commit `server/.env` or put provider credentials in a `VITE_*` variable.
+
+## Public guest configuration
+
+The separate public project requires a dedicated MongoDB database/user restricted to the `studysnap_public` database, a random session signing secret, the exact public origin, and server-only Groq/Gemini credentials. Keep all values in Vercel Production environment variables named `GUEST_*`; Vercel treats `PUBLIC_*` names as browser-visible and rejects them as secrets. The public application uses its own guest database URI and never uses the owner's production database URI.
+
+The guest API is fail-closed when database or session configuration is missing. AI capabilities are reported unavailable if provider keys are absent; the bundled sample continues to work. Do not solve MongoDB egress restrictions by adding a broad Atlas IP allowlist. Vercel Hobby functions use dynamic outbound IPs without a published fixed range; if Atlas's existing network policy cannot safely permit the guest function, use a narrowly authenticated persistence bridge rather than widening database access.
+
+For a Vercel deployment, configure the project root at the repository root so `vercel.json` can build the client and deploy only `api/public/guest/[...path].mjs`. The private app's protected Vercel project and the original Render service are separate and must not be repointed to this project.
+
+## Verification status
+
+| Area | Evidence / status |
+| --- | --- |
+| Guest API security | 12/12 focused tests passed locally with mocked storage/provider adapters. This is not proof of Atlas isolation in production. |
+| Backend regression | 112 passed, 3 skipped, 0 failed. |
+| Client unit tests | 16/16 passed. |
+| Browser tests | Guest E2E: 5/5 Chromium and 5/5 WebKit; bundled sample: 3/3 in each engine. Browser tests used controlled local fixtures/mocked service responses. |
+| Production build | Public guest Vite build passed locally. |
+| Real anonymous hosted processing | **Not yet verified.** Current public URL remains the sample-only deployment pending guest database network and isolated provider configuration. |
+| Private application | Existing deployment is protected and was not changed by this public-demo branch. |
+
+The guest backend deliberately reports partial completion when a real slide PDF is not generated. The bundled sample contains no slide PDF or source video. Do not claim a PDF, caption, transcript, or AI result exists unless that artifact was actually produced.
+
+See the concise [feature acceptance matrix](FEATURE_MATRIX.md), [test report](TEST_REPORT.md), [architecture notes](ARCHITECTURE.md), and [learning guide](LEARNING_GUIDE.md) for current evidence and limitations.
+
+## Security
+
+This repository is a sanitized public snapshot, not the original repository history. The original workspace/history remains private because it contains local credential material. Public guest keys and database credentials are runtime secrets only. The Vercel project is intended for anonymous traffic, so it must keep global daily quotas and concurrency caps enabled, use the separate least-privilege guest database user, and never expose private Job Library endpoints.
+
+## License and media
+
+Sample content and screenshots are bundled from the project and are labeled as sample material. User-selected media is not bundled or uploaded as source video. Verify rights before processing any media you do not own or have permission to use.

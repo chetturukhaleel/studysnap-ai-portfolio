@@ -1,0 +1,12 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": "vite",
+  "installCommand": "npm ci",
+  "buildCommand": "VITE_PUBLIC_DEMO=true npm run build",
+  "outputDirectory": "dist",
+  "routes": [
+    { "src": "^/api(?:/.*)?$", "status": 404 },
+    { "handle": "filesystem" },
+    { "src": "^/(.*)$", "dest": "/index.html" }
+  ]
+}
