@@ -363,14 +363,17 @@ test("caption edits and sync offset reach SRT/VTT downloads", async ({ page }) =
   await syncSlider.focus();
   for (let index = 0; index < 25; index += 1) await syncSlider.press("ArrowRight");
   await expect(page.getByText("+0.25s")).toBeVisible();
+  await page.getByLabel("Caption hex color").fill("#12AB34");
   await page.getByRole("button", { name: "Save caption edits" }).click();
   await expect(page.getByRole("alert")).toContainText("Caption edits saved");
   expect(persistedDraft?.syncOffset).toBe(0.25);
   expect(persistedDraft?.words[0].word).toBe("Edited");
+  expect(persistedDraft?.textColor).toBe("#12AB34");
 
   await page.reload({ waitUntil: "domcontentloaded" });
   await expect(page.getByRole("button", { name: "Edited", exact: true })).toBeVisible();
   await expect(page.getByText("+0.25s")).toBeVisible();
+  await expect(page.getByLabel("Caption hex color")).toHaveValue("#12AB34");
 
   for (const format of ["srt", "vtt"]) {
     const downloadPromise = page.waitForEvent("download");
