@@ -1,5 +1,9 @@
 # Learning guide
 
+## Caption settings persistence and release verification
+
+The guest Reels save route originally stored only the timed words, so style, custom color, size, vertical position, and sync offset disappeared after reload. The fix stores a bounded object in MongoDB and normalizes legacy word-array values on reads. The unit/integration regression passes, but hosted verification must confirm the Render process is actually running the commit: an HTTP 200 save is insufficient when a subsequent GET still returns only the old array shape. This is a useful deployment lesson: distinguish source correctness from deployed-revision correctness, and use a behavior that uniquely fingerprints the new implementation when the health endpoint has no revision field.
+
 ## Browser-first media processing
 
 The upload path is in `client/src/api/client.js` and the media helpers under `client/src/media/`. Instead of posting a large MP4 to a small serverless function, the browser reads the video locally, samples frames with native `<video>` decoding and Canvas, and extracts compressed audio only when the lazy FFmpeg.wasm module is needed. The API receives only bounded intermediate artifacts. This reduces upload bytes and prevents the original video from being copied into guest storage.

@@ -2,6 +2,13 @@
 
 Run date: 2026-12-30. This report separates live anonymous evidence from local tests and provider-dependent failures.
 
+## Final caption persistence check
+
+- Source commit `75c2685de17b5dcffe123798a28abc73cd1a4d0a` is on public `main`. Backend regression: 121 passed, 3 skipped, 0 failed; focused caption settings persistence: 1/1 passed.
+- Hosted no-AI round trips used fresh anonymous sessions and disposable metadata jobs, and deleted each test job. Session/create/save/read/delete returned 200/201/200/200/200, but GET still returned only the legacy array of words, without style/color/layout/sync fields. Repeating after waiting did not change the response. Treat this as evidence that the Render guest bridge has not deployed the source fix, not as verified production behavior.
+- Render `/health` remains HTTP 200 but does not identify a revision. A service deploy of `75c2685` and one successful hosted save/read verification remain required. No provider quota was consumed.
+- V1 scope decision: slide classification and PDF generation are deferred to V2 per release instructions. Gemini YouTube remains provider-dependent. Neither is a V1 release gate.
+
 ## Live production checks
 
 - Vercel deployment `dpl_Ap1VsHzMCTvBLcqduQhzeMJ4sa7E` is Ready and aliases `https://studysnap-recruiter-demo.vercel.app/`. Source deployed: public repository commit `0817fe7`.
@@ -30,7 +37,7 @@ Vercel request metadata initially showed nested guest paths such as `/api/public
 
 ## Not verified or blocked
 
-- Real Groq transcription and extractive notes were returned and persisted for one controlled fixture after `47719c7`; this is limited evidence, not a human-lecture quality or timing benchmark. Flashcards, Gemini YouTube analysis, slide classification, and uploaded-job caption exports remain unverified. The frame stage still returned 500.
+- One controlled anonymous upload persisted 37 Groq word records, 265 characters of extractive notes, and 6 Groq fallback flashcards. Uploaded-job SRT/VTT downloads were 641/619 bytes. The actual captioned MP4 probed H.264/AAC at 640×360 and 12.167 s; decoded audio RMS was 0.164775 source vs 0.162777 output. Hosted caption style/color/layout/sync persistence remains unverified as described below. Gemini was not called in this closure run. Frame classification and PDF are deferred to V2.
 - No live PDF artifact was generated; the guest API does not implement slide PDFs.
 - Render request-level error logs are not available to the current CLI identity. One post-`47719c7` run was completed; no further provider request is warranted until the frame-stage diagnostic is reviewed.
 - Cold-start timing and full media export on the hosted guest service were not measured.
