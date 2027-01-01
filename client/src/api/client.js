@@ -1,5 +1,6 @@
 import { API_BASE_URL, IS_VERCEL, PUBLIC_DEMO, PUBLIC_GUEST } from "../config";
 import { parseJsonSafe } from "./parseResponse";
+import { recoverGuestSession } from "./guestRecovery";
 import { buildSubtitleContent } from "../media/subtitles";
 import { readSampleCaptionDraft, writeSampleCaptionDraft } from "./sampleCaptionDraft";
 import { PUBLIC_DEMO_CARDS, PUBLIC_DEMO_ID, PUBLIC_DEMO_JOB } from "../data/publicDemo";
@@ -10,16 +11,16 @@ const DEMO_JOB_ID = "demo-lecture";
 export const GUEST_LOCAL_DATA_TTL_MS = 24 * 60 * 60 * 1000;
 let publicGuestSessionPromise;
 
-async function ensurePublicGuestSession() {
+async function ensurePublicGuestSession(signal) {
   if (!PUBLIC_GUEST) return;
   if (!publicGuestSessionPromise) {
-    publicGuestSessionPromise = (async () => {
+    const pending = recoverGuestSession(async (recoverySignal) => {
       const response = await fetch(`${PUBLIC_GUEST_API}/session`, {
         method: "POST",
         credentials: "same-origin",
         headers: { "Content-Type": "application/json" },
         body: "{}",
-        signal: AbortSignal.timeout(12_000),
+        signal: AbortSignal.any([recoverySignal, AbortSignal.timeout(12_000)]),
       });
       const data = await parseJsonSafe(response);
       if (!response.ok) {
@@ -29,16 +30,32 @@ async function ensurePublicGuestSession() {
         throw error;
       }
       return data;
-    })().catch((error) => {
-      publicGuestSessionPromise = undefined;
+    }, { signal, checkReady: checkPublicGuestReadiness }).catch((error) => {
+      if (publicGuestSessionPromise === pending) publicGuestSessionPromise = undefined;
       throw error;
     });
+    publicGuestSessionPromise = pending;
+    signal?.addEventListener("abort", () => { if (publicGuestSessionPromise === pending) publicGuestSessionPromise = undefined; }, { once: true });
   }
   return await publicGuestSessionPromise;
 }
 
-export async function getPublicGuestSession() {
-  return PUBLIC_GUEST ? ensurePublicGuestSession() : null;
+export async function getPublicGuestSession(signal) {
+  return PUBLIC_GUEST ? ensurePublicGuestSession(signal) : null;
+}
+
+export async function checkPublicGuestReadiness(signal) {
+  const response = await fetch(`${PUBLIC_GUEST_API}/ready`, {
+    credentials: "same-origin", cache: "no-store",
+    signal: AbortSignal.any([signal, AbortSignal.timeout(15_000)]),
+  });
+  const data = await parseJsonSafe(response);
+  if (!response.ok || data.ok !== true) {
+    const error = new Error(data.error || "Guest services are not ready.");
+    error.status = response.status;
+    error.data = data;
+    throw error;
+  }
 }
 
 async function publicGuestRequest(path, options = {}) {

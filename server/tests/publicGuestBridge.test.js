@@ -147,3 +147,24 @@ test("guest diagnostic text redacts database URLs, provider keys and secret assi
   assert.match(message, /\[redacted-secret\]/);
   assert.match(message, /\[redacted-guest-setting\]/);
 });
+
+test("readiness uses only the configured health endpoint and hides details", async () => {
+  const oldOrigin = process.env.GUEST_BRIDGE_ORIGIN, oldToken = process.env.GUEST_BRIDGE_TOKEN, oldFetch = globalThis.fetch;
+  try {
+    process.env.GUEST_BRIDGE_ORIGIN = "https://guest-api.onrender.com";
+    process.env.GUEST_BRIDGE_TOKEN = "x".repeat(48);
+    let calls = 0;
+    globalThis.fetch = async (url) => { calls++; assert.equal(url, "https://guest-api.onrender.com/health"); return new Response(JSON.stringify({ ok: true, secret: "hidden" })); };
+    const good = new CaptureResponse(); await gateway(request("/api/public/guest/ready?other=ignored"), good);
+    assert.equal(good.statusCode, 200); assert.deepEqual(JSON.parse(good.text), { ok: true });
+    const denied = new CaptureResponse(); await gateway(request("/api/public/guest/ready", "POST"), denied);
+    assert.equal(denied.statusCode, 405); assert.equal(calls, 1);
+    globalThis.fetch = async () => new Response("<html>error</html>", { status: 502 });
+    const failed = new CaptureResponse(); await gateway(request("/api/public/guest/ready"), failed);
+    assert.equal(failed.statusCode, 503); assert.equal(JSON.parse(failed.text).code, "upstream_unavailable");
+  } finally {
+    if (oldOrigin === undefined) delete process.env.GUEST_BRIDGE_ORIGIN; else process.env.GUEST_BRIDGE_ORIGIN = oldOrigin;
+    if (oldToken === undefined) delete process.env.GUEST_BRIDGE_TOKEN; else process.env.GUEST_BRIDGE_TOKEN = oldToken;
+    globalThis.fetch = oldFetch;
+  }
+});

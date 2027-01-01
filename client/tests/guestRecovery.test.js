@@ -43,3 +43,23 @@ test("cancellation stops an in-flight recovery and pending backoff", async () =>
   duringDelay.abort();
   await assert.rejects(waiting, { name: "AbortError" });
 });
+
+test("readiness failures precede session creation and recover automatically", async () => {
+  let checks = 0; let sessions = 0;
+  const result = await recoverGuestSession(async () => { sessions++; return "ready"; }, {
+    checkReady: async () => { if (++checks < 3) throw Object.assign(new Error("waking"), { status: 503, data: { code: "upstream_unavailable" } }); },
+    delay: async () => {},
+  });
+  assert.equal(result, "ready");
+  assert.equal(checks, 3);
+  assert.equal(sessions, 1);
+});
+
+test("overall deadline aborts a hung readiness request", async () => {
+  let aborted = false;
+  await assert.rejects(recoverGuestSession(() => assert.fail("session must not start"), {
+    windowMs: 30,
+    checkReady: (signal) => new Promise(() => signal.addEventListener("abort", () => { aborted = true; })),
+  }), { code: "recovery_timeout" });
+  assert.equal(aborted, true);
+});

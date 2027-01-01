@@ -6,7 +6,6 @@ import UploadBox from "../components/UploadBox";
 import FeaturesSection from "../components/FeaturesSection";
 import Footer from "../components/Footer";
 import { uploadVideo, submitBrowserMedia, submitYouTubeUrl, analyzeYouTubeUrl, getPublicGuestSession } from "../api/client";
-import { recoverGuestSession } from "../api/guestRecovery";
 import { extractBrowserMedia } from "../media/browserMedia";
 import { IS_VERCEL, PUBLIC_DEMO, PUBLIC_GUEST } from "../config";
 
@@ -21,7 +20,7 @@ export default function HomePage() {
     if (!PUBLIC_GUEST) return undefined;
     const controller = new AbortController();
     let active = true;
-    recoverGuestSession(getPublicGuestSession, { signal: controller.signal })
+    getPublicGuestSession(controller.signal)
       .then((session) => {
         if (active) {
           setGuestLimits(session?.limits || null);
@@ -90,7 +89,7 @@ export default function HomePage() {
                       Guest limits: {Math.floor(guestLimits.maxVideoBytes / (1024 * 1024))} MB per source, {guestLimits.maxDurationSeconds} seconds per video, {guestLimits.dailyJobsPerGuest} jobs per day.
                     </p>
                   )}
-                  {!guestReady && !guestSessionError && <p role="status" className="mt-2 text-indigo-200">Waking up AI services. This may take a minute; the bundled sample is ready to explore.</p>}
+                  {!guestReady && !guestSessionError && <p role="status" className="mt-2 text-indigo-200">Waking up AI services. This may take up to three minutes; the bundled sample is ready to explore.</p>}
                   {guestSessionError && <div role="alert" className="mt-2 text-amber-200"><p>{guestSessionError} The bundled sample remains available.</p><button type="button" className="mt-2 underline" onClick={() => { setGuestSessionError(""); setGuestAttempt((value) => value + 1); }}>Retry</button></div>}
                 </div>
               )}

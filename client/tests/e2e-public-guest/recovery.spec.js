@@ -1,10 +1,15 @@
 import { test, expect } from '@playwright/test';
 
 test('shows wake status and sample, then restores limits and upload after recovery', async ({ page }) => {
-  let attempts = 0;
+  let checks = 0;
+  let sessions = 0;
+  await page.route('**/api/public/guest/ready', async (route) => {
+    checks++;
+    if (checks === 1) return route.fulfill({ status: 503, json: { error: 'Temporarily unavailable', code: 'upstream_unavailable' } });
+    return route.fulfill({ json: { ok: true } });
+  });
   await page.route('**/api/public/guest/session', async (route) => {
-    attempts++;
-    if (attempts === 1) return route.fulfill({ status: 503, json: { error: 'Temporarily unavailable', code: 'upstream_unavailable' } });
+    sessions++;
     return route.fulfill({ json: { limits: { maxVideoBytes: 10485760, maxDurationSeconds: 60, dailyJobsPerGuest: 3 } } });
   });
   await page.goto('/');
@@ -12,10 +17,12 @@ test('shows wake status and sample, then restores limits and upload after recove
   await expect(page.getByRole('link', { name: /Open the bundled sample lecture/ })).toBeVisible();
   await expect(page.getByText(/Guest limits: 10 MB/)).toBeVisible({ timeout: 10000 });
   await expect(page.getByText('Generate Study Pack', { exact: true }).first()).toBeVisible();
-  expect(attempts).toBe(2);
+  expect(checks).toBe(2);
+  expect(sessions).toBe(1);
 });
 
 test('configuration error stops and manual retry restores the interface', async ({ page }) => {
+  await page.route('**/api/public/guest/ready', (route) => route.fulfill({ json: { ok: true } }));
   let attempts = 0;
   await page.route('**/api/public/guest/session', async (route) => {
     attempts++;

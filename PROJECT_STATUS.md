@@ -47,3 +47,9 @@ Earlier frame-stage HTTP 500 evidence is retained as historical evidence only. T
 - The bridge token and AI keys remain server-side. Direct guest Render routes reject requests without the bridge token.
 - Guest daily job and AI quotas, upload/audio/frame bounds, bounded provider concurrency, and 24-hour data expiry remain enabled.
 - Public guest API does not generate slide PDFs; do not advertise this capability.
+
+## Cold-start readiness follow-up — verification pending
+
+- Added a same-origin guest readiness probe backed by the configured Render health endpoint before guest session creation. The browser retries transient wake failures with bounded backoff, cancellation, and a 180-second overall deadline; manual Retry remains available. The gateway exposes only a sanitized readiness result. No job or AI request is retried by this flow.
+- Local validation: client unit suite 22 passed; focused recovery and gateway tests 12 passed; lint and public-guest build passed; two browser tests passed, including simulated 503-to-ready recovery without refresh and manual Retry after configuration failure.
+- Production idle-to-ready automatic recovery has not yet been verified. Do not treat this follow-up as V1 closure until the deployed browser is observed recovering from a genuine idle start without a refresh.

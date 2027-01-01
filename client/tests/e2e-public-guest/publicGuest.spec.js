@@ -20,6 +20,7 @@ function expectPublicBoundary(requests) {
 }
 
 async function mockSession(page) {
+  await page.route("**/api/public/guest/ready", (route) => route.fulfill({ json: { ok: true } }));
   await page.route("**/api/public/guest/session", (route) => route.fulfill({
     status: 200,
     contentType: "application/json",

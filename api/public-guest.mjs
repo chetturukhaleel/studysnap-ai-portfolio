@@ -58,6 +58,8 @@ export default async function publicGuestGateway(req, res) {
     if (typeof value === "string" && value.length <= 4096) headers.set(name, value);
   }
   const method = String(req.method || "GET").toUpperCase();
+  const readiness = guestPath === `${PREFIX}/ready`;
+  if (readiness && method !== "GET") return sendJson(res, 405, "Method not allowed.");
   const hasBody = !["GET", "HEAD"].includes(method);
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(new Error("Guest bridge deadline exceeded")), 290_000);
@@ -65,13 +67,23 @@ export default async function publicGuestGateway(req, res) {
   res.on("close", () => { if (!res.writableEnded) controller.abort(new Error("Guest request disconnected")); });
 
   try {
-    const upstream = await fetch(`${origin}${guestPath}${suffixQuery}`, {
+    const upstream = await fetch(`${origin}${readiness ? "/health" : guestPath}${readiness ? "" : suffixQuery}`, {
       method,
       headers,
       ...(hasBody ? { body: Readable.toWeb(req), duplex: "half" } : {}),
       signal: controller.signal,
       redirect: "manual",
     });
+    if (readiness) {
+      let health;
+      try { health = await upstream.json(); } catch { /* Invalid health response is not ready. */ }
+      if (!upstream.ok || health?.ok !== true) return sendJson(res, 503, "Public guest service is temporarily unavailable.", "upstream_unavailable");
+      res.statusCode = 200;
+      res.setHeader("content-type", "application/json; charset=utf-8");
+      res.setHeader("cache-control", "private, no-store");
+      res.setHeader("x-content-type-options", "nosniff");
+      return res.end(JSON.stringify({ ok: true }));
+    }
     const upstreamContentType = upstream.headers.get("content-type") || "";
     // Render may return an infrastructure-branded HTML page during a free-tier
     // wake or restart. Never forward that page to the guest UI; keep failures
