@@ -6,6 +6,7 @@ import UploadBox from "../components/UploadBox";
 import FeaturesSection from "../components/FeaturesSection";
 import Footer from "../components/Footer";
 import { uploadVideo, submitBrowserMedia, submitYouTubeUrl, analyzeYouTubeUrl, getPublicGuestSession } from "../api/client";
+import { recoverGuestSession } from "../api/guestRecovery";
 import { extractBrowserMedia } from "../media/browserMedia";
 import { IS_VERCEL, PUBLIC_DEMO, PUBLIC_GUEST } from "../config";
 
@@ -13,22 +14,26 @@ export default function HomePage() {
   const navigate = useNavigate();
   const [guestLimits, setGuestLimits] = useState(null);
   const [guestSessionError, setGuestSessionError] = useState("");
+  const [guestAttempt, setGuestAttempt] = useState(0);
+  const [guestReady, setGuestReady] = useState(!PUBLIC_GUEST);
 
   useEffect(() => {
     if (!PUBLIC_GUEST) return undefined;
+    const controller = new AbortController();
     let active = true;
-    getPublicGuestSession()
+    recoverGuestSession(getPublicGuestSession, { signal: controller.signal })
       .then((session) => {
         if (active) {
           setGuestLimits(session?.limits || null);
+          setGuestReady(true);
           setGuestSessionError("");
         }
       })
       .catch((error) => {
         if (active) setGuestSessionError(error.message || "Guest processing is temporarily unavailable.");
       });
-    return () => { active = false; };
-  }, []);
+    return () => { active = false; controller.abort(); };
+  }, [guestAttempt]);
 
   async function handleSubmit(payload) {
     const data = payload.file
@@ -85,10 +90,11 @@ export default function HomePage() {
                       Guest limits: {Math.floor(guestLimits.maxVideoBytes / (1024 * 1024))} MB per source, {guestLimits.maxDurationSeconds} seconds per video, {guestLimits.dailyJobsPerGuest} jobs per day.
                     </p>
                   )}
-                  {guestSessionError && <p role="alert" className="mt-2 text-amber-200">{guestSessionError} The bundled sample remains available.</p>}
+                  {!guestReady && !guestSessionError && <p role="status" className="mt-2 text-indigo-200">Waking up AI services. This may take a minute; the bundled sample is ready to explore.</p>}
+                  {guestSessionError && <div role="alert" className="mt-2 text-amber-200"><p>{guestSessionError} The bundled sample remains available.</p><button type="button" className="mt-2 underline" onClick={() => { setGuestSessionError(""); setGuestAttempt((value) => value + 1); }}>Retry</button></div>}
                 </div>
               )}
-              <UploadBox onSubmit={handleSubmit} buttonText="Generate Study Pack" enableBrowserFirst maxSizeMb={guestLimits?.maxVideoBytes ? guestLimits.maxVideoBytes / (1024 * 1024) : undefined} />
+              {guestReady && <UploadBox onSubmit={handleSubmit} buttonText="Generate Study Pack" enableBrowserFirst maxSizeMb={guestLimits?.maxVideoBytes ? guestLimits.maxVideoBytes / (1024 * 1024) : undefined} />}
               {PUBLIC_GUEST && (
                 <p className="max-w-2xl mx-auto mt-4 text-center text-xs text-zinc-400">
                   Prefer to explore first?{" "}

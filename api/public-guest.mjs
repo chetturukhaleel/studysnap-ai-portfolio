@@ -15,18 +15,18 @@ function guestBridgeOrigin(raw) {
   } catch { return null; }
 }
 
-function sendJson(res, status, message) {
+function sendJson(res, status, message, code = "request_error") {
   res.statusCode = status;
   res.setHeader("content-type", "application/json; charset=utf-8");
   res.setHeader("cache-control", "private, no-store");
   res.setHeader("x-content-type-options", "nosniff");
-  res.end(JSON.stringify({ error: message, retryable: status >= 500 }));
+  res.end(JSON.stringify({ error: message, code, retryable: code === "upstream_unavailable" }));
 }
 
 export default async function publicGuestGateway(req, res) {
   const origin = guestBridgeOrigin(process.env.GUEST_BRIDGE_ORIGIN);
   const token = String(process.env.GUEST_BRIDGE_TOKEN || "");
-  if (!origin || token.length < 32) return sendJson(res, 503, "Public guest processing is not configured. The bundled sample remains available.");
+  if (!origin || token.length < 32) return sendJson(res, 503, "Public guest processing is not configured. The bundled sample remains available.", "configuration_error");
 
   let incoming;
   try { incoming = new URL(String(req.url || ""), "https://studysnap.invalid"); }
@@ -78,7 +78,7 @@ export default async function publicGuestGateway(req, res) {
     // actionable and avoid exposing upstream markup or diagnostics.
     if (upstream.status >= 500 && !upstreamContentType.toLowerCase().includes("application/json")) {
       await upstream.body?.cancel().catch(() => {});
-      return sendJson(res, 503, "Public guest service is temporarily unavailable. The sample remains available; retry later.");
+      return sendJson(res, 503, "Public guest service is temporarily unavailable. The sample remains available; retry later.", "upstream_unavailable");
     }
     res.statusCode = upstream.status;
     for (const name of ["content-type", "cache-control", "retry-after", "vary", "content-disposition"]) {
@@ -91,7 +91,7 @@ export default async function publicGuestGateway(req, res) {
     if (!upstream.body) return res.end();
     await pipeline(Readable.fromWeb(upstream.body), res);
   } catch (error) {
-    if (!res.headersSent) sendJson(res, 503, "Public guest service is temporarily unavailable. The sample remains available; retry later.");
+    if (!res.headersSent) sendJson(res, 503, "Public guest service is temporarily unavailable. The sample remains available; retry later.", "upstream_unavailable");
     else if (!res.writableEnded) res.destroy(error);
   } finally {
     clearTimeout(timeout);

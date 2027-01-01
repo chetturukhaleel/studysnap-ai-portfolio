@@ -1,5 +1,7 @@
 # StudySnap
 
+> **V1.0.1 reliability patch (2027-01-01):** The public guest app automatically attempts bounded session recovery during Render startup and keeps the bundled sample available. Simulated recovery passed; recovery from an actual Render cold start has not yet been observed. See [release notes](RELEASE_NOTES.md).
+
 > **V1 complete (2026-12-30):** Anonymous production workflows have evidence for Groq transcription, extractive notes, Groq-fallback flashcards, guest isolation, quotas, persistence, caption settings, SRT/VTT, captioned MP4 audio, and image resizing. The final caption round trip persisted words plus style, color, size, position, and sync offset. Slide classification and slide PDFs are explicitly deferred to V2; Gemini YouTube is provider-dependent.
 
 StudySnap turns a lecture video into study notes and flashcards, and turns spoken audio into editable, synchronized social-video captions. It is a browser-first portfolio project: the source video stays on the visitor's device while the browser prepares bounded audio and frame requests.
@@ -52,14 +54,14 @@ The public deployment is a separate Vercel project and a dedicated Render Free g
 
 ## Engineering and performance notes
 
-- The browser extracts frames and audio once, keeps source footage local, and sends bounded stages sequentially. Retries use idempotency keys and do not create a second job.
+- The browser extracts frames and audio once, keeps source footage local, and sends bounded stages sequentially. Guest session startup uses bounded backoff for temporary gateway or network failures; job creation and AI requests are not automatically retried by the recovery flow. Existing idempotency protections remain in place.
 - FFmpeg.wasm and route modules are lazy-loaded. The media WASM asset is about 34.7 MB uncompressed (about 12.2 MB gzip); it is fetched only when local audio or MP4 work needs it.
 - A real anonymous production check verified session creation, Atlas job create/read/delete, cross-guest list isolation, cross-guest detail returning 404, and a three-job guest limit returning 429 on the fourth create. The rate-limit test deleted all three temporary jobs.
 - A controlled 11.94-second audio fixture produced 37 Groq word records, 265 characters of extractive notes, and six Groq fallback flashcards. Reels persisted edited words and produced SRT (641 bytes), VTT (619 bytes), and a playable MP4 with H.264/AAC and audible decoded audio. A final no-AI Atlas read-after-write confirmed all caption settings.
 - Root cause found locally against Mongoose 9.13.6: two quota/concurrency updates send aggregation pipelines and require `{ updatePipeline: true }`. Without that option, Mongoose throws before a command reaches MongoDB. The fixes preserve atomic slot-count conditions. An isolated temporary MongoDB integration check passed. Frame classification still has a hosted error, but frame classification and PDFs are deferred to V2, so this is not a V1 blocker.
 - A real anonymous image-resize workflow converted a 640×360 PNG to a downloadable 2560×1440 PNG in 0.09 seconds in the browser (single run, local machine). This is conventional Canvas interpolation, not AI super-resolution.
-- The public guest Vercel production deployment is `dpl_Ap1VsHzMCTvBLcqduQhzeMJ4sa7E`, deployed from public source commit `0817fe7`. A route-mapping defect was fixed after Vercel request logs showed nested job paths as `not_found`.
-- Local guest E2E suites passed with controlled fixtures/mocks and are supplemented by real hosted upload, Atlas, provider, and artifact checks recorded in `TEST_REPORT.md`.
+- The public guest V1.0.1 Vercel production deployment is `dpl_3pURrq4o3BWMQrBhj3CbBXh4MHsx`. Its application patch and test files match the published source; documentation was updated after deployment. The preceding release fixed a nested guest route-mapping defect.
+- V1.0.1 verification passed 20 client unit tests, 5 gateway tests, client lint and public build, plus 2 simulated browser recovery tests both locally and on the deployed public app. A live guest session displayed limits and upload controls, and the bundled sample opened. No actual cold-start recovery was observed during that live check. Earlier hosted upload, Atlas, provider, and artifact checks are recorded in `TEST_REPORT.md`.
 
 ## Technology
 

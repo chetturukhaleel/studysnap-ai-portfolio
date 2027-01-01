@@ -19,6 +19,7 @@ async function ensurePublicGuestSession() {
         credentials: "same-origin",
         headers: { "Content-Type": "application/json" },
         body: "{}",
+        signal: AbortSignal.timeout(12_000),
       });
       const data = await parseJsonSafe(response);
       if (!response.ok) {
