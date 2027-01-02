@@ -11,6 +11,10 @@ import { IS_VERCEL, PUBLIC_DEMO, PUBLIC_GUEST } from "../config";
 
 export default function HomePage() {
   const navigate = useNavigate();
+  const [welcome, setWelcome] = useState(() => {
+    if (!PUBLIC_GUEST) return false;
+    try { return sessionStorage.getItem("studysnap-welcomed") !== "1"; } catch { return true; }
+  });
   const [guestLimits, setGuestLimits] = useState(null);
   const [guestSessionError, setGuestSessionError] = useState("");
   const [guestAttempt, setGuestAttempt] = useState(0);
@@ -33,6 +37,28 @@ export default function HomePage() {
       });
     return () => { active = false; controller.abort(); };
   }, [guestAttempt]);
+
+  function dismissWelcome() {
+    try { sessionStorage.setItem("studysnap-welcomed", "1"); } catch { /* Optional storage. */ }
+    setWelcome(false);
+  }
+
+  if (welcome) return (
+    <main className="welcome-screen" aria-labelledby="welcome-title">
+      <div className="welcome-stars" aria-hidden="true"><span /><span /><span /><span /><span /><span /></div>
+      <div className="welcome-content">
+        <p className="welcome-brand">STUDYSNAP <span>✦</span> YOUR LEARNING SPACE</p>
+        <h1 id="welcome-title">Knowledge <em>in motion.</em></h1>
+        <p className="welcome-description">Make space for ideas that stay with you.</p>
+        <div className="welcome-actions">
+          <button autoFocus type="button" className="welcome-primary" onClick={dismissWelcome}>Enter StudySnap <span aria-hidden="true">↗</span></button>
+          <Link to="/status/demo-lecture" className="welcome-secondary" onClick={dismissWelcome}>Explore sample lecture <span aria-hidden="true">→</span></Link>
+        </div>
+      </div>
+      <button className="welcome-skip" type="button" onClick={dismissWelcome}>Skip intro <span aria-hidden="true">→</span></button>
+      <p className="welcome-footer">A LITTLE CLARITY GOES A LONG WAY</p>
+    </main>
+  );
 
   async function handleSubmit(payload) {
     const data = payload.file

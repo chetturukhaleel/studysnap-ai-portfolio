@@ -1,5 +1,10 @@
 import { test, expect } from '@playwright/test';
 
+test.beforeEach(async ({ page }) => {
+  await page.addInitScript(() => sessionStorage.setItem('studysnap-welcomed', '1'));
+  await page.route('https://studysnap-public-guest-api.onrender.com/health', route => route.abort());
+});
+
 test('shows wake status and sample, then restores limits and upload after recovery', async ({ page }) => {
   let checks = 0;
   let sessions = 0;

@@ -1,6 +1,7 @@
 import { API_BASE_URL, IS_VERCEL, PUBLIC_DEMO, PUBLIC_GUEST } from "../config";
 import { parseJsonSafe } from "./parseResponse";
 import { recoverGuestSession } from "./guestRecovery";
+import { wakeGuestBackend } from "./guestWake";
 import { buildSubtitleContent } from "../media/subtitles";
 import { readSampleCaptionDraft, writeSampleCaptionDraft } from "./sampleCaptionDraft";
 import { PUBLIC_DEMO_CARDS, PUBLIC_DEMO_ID, PUBLIC_DEMO_JOB } from "../data/publicDemo";
@@ -14,6 +15,7 @@ let publicGuestSessionPromise;
 async function ensurePublicGuestSession(signal) {
   if (!PUBLIC_GUEST) return;
   if (!publicGuestSessionPromise) {
+    wakeGuestBackend();
     const pending = recoverGuestSession(async (recoverySignal) => {
       const response = await fetch(`${PUBLIC_GUEST_API}/session`, {
         method: "POST",

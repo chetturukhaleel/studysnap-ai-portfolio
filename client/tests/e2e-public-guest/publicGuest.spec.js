@@ -6,6 +6,11 @@ import { fileURLToPath } from "node:url";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
 const fixturePath = path.join(root, "qa-evidence/media/captioned-controlled-e2e.mp4");
+test.beforeEach(async ({ page }) => {
+  await page.addInitScript(() => sessionStorage.setItem("studysnap-welcomed", "1"));
+  await page.route("https://studysnap-public-guest-api.onrender.com/health", route => route.abort());
+});
+
 const jobId = "623e4567-e89b-12d3-a456-426614174000";
 
 function watchRequests(page) {
@@ -16,7 +21,7 @@ function watchRequests(page) {
 
 function expectPublicBoundary(requests) {
   expect(requests.some(({ url }) => /\/api\/studysnap\/(?:dispatch|proxy)/i.test(url))).toBe(false);
-  expect(requests.some(({ url }) => /api\.groq\.com|generativelanguage\.googleapis\.com|onrender\.com/i.test(url))).toBe(false);
+  expect(requests.some(({ url }) => /api\.groq\.com|generativelanguage\.googleapis\.com/i.test(url))).toBe(false);
 }
 
 async function mockSession(page) {
@@ -46,6 +51,7 @@ test("guest homepage exposes real upload mode while bundled sample stays offline
   await expect(page.getByText(/Overlapping chunks preserve semantic context/)).toBeVisible();
   await expect(card.getByText("Hints", { exact: true })).toBeVisible();
   expect(requests.filter(({ url }) => url.includes("/api/public/guest/")).map(({ url }) => new URL(url).pathname)).toEqual([
+    "/api/public/guest/ready",
     "/api/public/guest/session",
   ]);
   expectPublicBoundary(requests);
