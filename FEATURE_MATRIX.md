@@ -1,5 +1,10 @@
 # Public feature acceptance matrix
 
+## V1 final release qualification — 2027-01-02
+
+The feature rows below preserve historical hosted evidence; they are not claims that every live provider and media workflow was rerun in this release. New welcome and one-shot wake were tested locally in Chromium, including keyboard entry, reduced motion, 390px layout, sample access, simulated recovery, and the manual fallback. Provider quota and Render Free wake-up remain conditional. Slide PDF remains deferred. After at least 23 minutes 57 seconds with no test-generated backend traffic, production automatically recovered from three readiness 503s to session 200 and displayed upload controls in 19.711 seconds from browser start. Render sleep state was not verified. A previous 180-second attempt failed; free-hosting startup remains a limitation. V1 is frozen with this limitation. See `TEST_REPORT.md` for details.
+
+
 Snapshot date: 2026-12-30. Statuses describe the anonymous recruiter application at [studysnap-recruiter-demo.vercel.app](https://studysnap-recruiter-demo.vercel.app/). The owner application is separate.
 
 | Feature | Intended behavior | Current status | Actual evidence / limitation |

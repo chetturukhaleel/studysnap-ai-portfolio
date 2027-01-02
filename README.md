@@ -1,5 +1,10 @@
 # StudySnap
 
+## V1 final release — 2027-01-02
+
+The public guest app opens with a lightweight welcome and starts a single, credential-free Render wake request while the visitor can enter or explore the sample immediately. An opaque wake response is never considered readiness: the same-origin gateway must confirm health before a guest session starts. The recovery window is capped at 180 seconds, with a manual Retry fallback. Render Free can remain unavailable past that limit; the sample does not require a working guest session. The prior 2027-01-01 production attempt returned 503 throughout and did not recover automatically. In the final production idle-start test, three readiness 503s were followed by a successful session and upload controls in 19.711 seconds from browser start, with no refresh. The service sleep state was not independently verified; an earlier attempt timed out. V1 is frozen with this free-hosting limitation. Details are in [TEST_REPORT.md](TEST_REPORT.md).
+
+
 > **V1.0.1 reliability patch (2027-01-01):** The public guest app automatically attempts bounded session recovery during Render startup and keeps the bundled sample available. Simulated recovery passed; recovery from an actual Render cold start has not yet been observed. See [release notes](RELEASE_NOTES.md).
 
 > **V1 complete (2026-12-30):** Anonymous production workflows have evidence for Groq transcription, extractive notes, Groq-fallback flashcards, guest isolation, quotas, persistence, caption settings, SRT/VTT, captioned MP4 audio, and image resizing. The final caption round trip persisted words plus style, color, size, position, and sync offset. Slide classification and slide PDFs are explicitly deferred to V2; Gemini YouTube is provider-dependent.
@@ -15,7 +20,7 @@ The public guest API uses a separate Render service and Atlas database credentia
 
 ## Features
 
-- **Sample lecture:** bundled notes and flashcards; explore the study and caption interfaces without an account, API request, or provider quota. Sample data is clearly labeled and is not represented as generated output.
+- **Sample lecture:** bundled notes and flashcards; explore the study and caption interfaces without an account or provider quota; the guest home page may start its bounded backend initialization in the background. Sample data is clearly labeled and is not represented as generated output.
 - **Browser-first video study workflow:** native browser video decoding and Canvas frame sampling, with lazy FFmpeg.wasm audio compression. The browser submits bounded JPEG frames and compressed audio rather than the source video. A controlled anonymous run persisted 37 Groq word records, extractive notes, and six source-grounded Groq flashcards. Frame classification and slide PDFs are deferred to V2; the optional frame stage is not represented as successful.
 - **Transcription and study materials:** server-side Groq Whisper word timestamps, source-grounded notes, and validated flashcards with a Groq fallback. Direct Gemini YouTube analysis can produce notes when the provider's public URL input and quota are available; it does not provide the downloaded source, transcript, slides, or captions.
 - **Reels Caption Studio:** editable word timing, eleven caption presets, synchronization offset, real SRT/VTT downloads, and browser-side captioned MP4 export. Hosted export preserved audible audio (decoded RMS 0.164775 source vs 0.162777 output), used H.264/AAC at 640×360, and measured 12.167 s output duration. Hosted persistence check retained `neon`, `#12AB34`, size 44, y-position 71, and +0.25s offset after reload.

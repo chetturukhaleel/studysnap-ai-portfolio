@@ -1,5 +1,10 @@
 # Public StudySnap release checkpoint
 
+## V1 final release — 2027-01-02
+
+Public Vercel deployment `dpl_GAQKkvk9bjUdsLAbruZ4v5seGsYP` is Ready on the public alias and records application commit `a906a1f2439d4c72026c5b518321d408893614df`. The public welcome, one-shot wake, same-origin readiness, existing session/security/quota controls and manual Retry are in scope. Provider-dependent behavior and Render Free availability remain limitations. The private owner app remains separate and protected. After at least 23 minutes 57 seconds without test-generated backend traffic, production readiness recovered from three 503s to 200, session returned 200 and the upload control appeared in 19.711 seconds from browser start without refresh. Render sleep state was not verified; a previous production attempt failed after 180 seconds. V1 is frozen with this documented hosting limitation. Final test observations are in `TEST_REPORT.md`; historical checkpoints below describe earlier versions.
+
+
 Updated: 2026-12-30
 
 ## Final V1 closure — complete

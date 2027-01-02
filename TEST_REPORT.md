@@ -1,5 +1,15 @@
 # Test report
 
+## V1 final release validation — 2027-01-02
+
+- Public Vercel deployment `dpl_GAQKkvk9bjUdsLAbruZ4v5seGsYP` is Ready on `https://studysnap-recruiter-demo.vercel.app/`; Vercel metadata records app commit `a906a1f2439d4c72026c5b518321d408893614df`.
+- Local: client 23 tests passed, backend 122 passed and 3 skipped, public-guest browser suite 9 passed, client lint and production build passed. Two initial browser tests lacked the omitted fixture; they passed on rerun using the existing controlled fixture. The initial backend run lacked root dependencies; it passed on rerun with the existing installed tree. Desktop 1440px and mobile 390px screenshots showed no horizontal overflow.
+- Root, server, and client production dependency audits reported zero findings. A Gitleaks scan of the tracked source snapshot reported zero findings. Owner URL returned HTTP 302 to Vercel sign-in. Historical hosted isolation/quota/caption/media evidence appears below; no new AI quota was spent in this release. Gemini YouTube remains provider/quota-dependent, and slide PDFs remain deferred.
+- On 2027-01-01, an earlier real browser attempt received 24 same-origin readiness HTTP 503 responses over the 180-second window and displayed Retry; no session or automatic recovery occurred. On 2027-01-02, direct Render health initially returned HTTP 502 with `x-render-routing: no-deploy`, then returned `{"ok":true}` after a later request; same-origin readiness then returned 200. These separate checks do not prove recovery in the earlier browser attempt.
+- Final production idle-start acceptance: after at least 23 minutes 57 seconds without test-generated backend traffic (idle recorded 13:33:38 UTC, browser started 13:57:35 UTC), a fresh mobile Chromium opened the homepage once without refresh. Welcome and sample link were visible at 4.159 s; entry was available at 4.304 s. A single browser wake GET began at 4.152 s; the browser's network instrumentation observed its HTTP 200 at 18.644 s, but the application treated its no-cors response as opaque. Same-origin readiness returned 503 at 4.157, 5.376 and 7.724 s, then 200 at 19.258 s; the session returned 200 at 19.472 s; guest limits and the upload control appeared at 19.711 s. No job or AI request was created. No horizontal overflow at 390 px. Render's prior sleep state and other visitors' activity were not independently observed; this demonstrates idle-start automatic recovery, not a confirmed cold start. Timeout/manual Retry behavior passed simulated browser and unit tests, and the earlier real failure is recorded above.
+- V1 feature scope is frozen with Render Free availability and provider quota limitations. The previous failure shows that recovery is not guaranteed within 180 seconds.
+
+
 Run date: 2026-12-30. This report separates live anonymous evidence from local tests and provider-dependent failures.
 
 ## Final caption persistence and security checks
